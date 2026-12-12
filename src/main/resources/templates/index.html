@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title>BADA Airlines - System Rezerwacji Lotów</title>
+    <link rel="stylesheet" th:href="@{/webjars/bootstrap/5.3.3/css/bootstrap.min.css}">
+</head>
+<body class="bg-light">
+<div th:replace="~{fragments/navbar :: navbar}"></div>
+
+<div class="container">
+    <div th:if="${param.logout}" class="alert alert-success alert-dismissible fade show">
+        Zostałeś poprawnie wylogowany z systemu.
+    </div>
+
+    <div class="p-5 mb-4 bg-white rounded-3 shadow-sm border">
+        <h1 class="display-6 fw-bold text-primary">Witamy w systemie BADA Airlines</h1>
+        <p class="col-md-8 fs-5 text-muted">
+            System obsługi połączeń lotniczych, rezerwacji biletów oraz zarządzania flotą przewoźnika.
+        </p>
+        <a th:href="@{/login}" class="btn btn-primary btn-lg">Przejdź do logowania</a>
+    </div>
+</div>
+</body>
+</html>

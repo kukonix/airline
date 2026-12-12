@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title>Brak uprawnień (403) - BADA Airlines</title>
+    <link rel="stylesheet" th:href="@{/webjars/bootstrap/5.3.3/css/bootstrap.min.css}">
+</head>
+<body class="bg-light">
+<div th:replace="~{fragments/navbar :: navbar}"></div>
+
+<div class="container text-center mt-5" style="max-width: 600px;">
+    <div class="card border-danger shadow-sm">
+        <div class="card-body p-5">
+            <h1 class="display-4 text-danger fw-bold">404</h1>
+            <h4 class="mb-3">Nie znaleziono strony</h4>
+            <p class="fs-5 text-muted mb-4">
+                Nie znaleziono żądanej strony (404).
+            </p>
+            <a th:href="@{/}" class="btn btn-outline-primary me-2">Strona główna</a>
+            <a th:href="@{/login}" class="btn btn-primary">Zaloguj na inne konto</a>
+        </div>
+    </div>
+</div>
+</body>
+</html>
