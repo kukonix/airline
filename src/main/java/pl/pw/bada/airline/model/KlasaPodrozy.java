@@ -1,0 +1,25 @@
+// KlasaPodrozy.java
+package pl.pw.bada.airline.model;
+
+import jakarta.persistence.*;
+
+@Entity
+@Table(name = "Klasy_Podrozy")
+public class KlasaPodrozy {
+    @Id
+    @Column(name = "ID_klasy")
+    private Integer id;
+
+    @Column(name = "Nazwa")
+    private String nazwa;
+
+    @Column(name = "Maksymalny_bagaz_kg")
+    private Integer maksymalnyBagazKg;
+
+    public Integer getId() { return id; }
+    public void setId(Integer id) { this.id = id; }
+    public String getNazwa() { return nazwa; }
+    public void setNazwa(String nazwa) { this.nazwa = nazwa; }
+    public Integer getMaksymalnyBagazKg() { return maksymalnyBagazKg; }
+    public void setMaksymalnyBagazKg(Integer maksymalnyBagazKg) { this.maksymalnyBagazKg = maksymalnyBagazKg; }
+}

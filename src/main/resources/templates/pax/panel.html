@@ -2,24 +2,104 @@
 <html xmlns:th="http://www.thymeleaf.org">
 <head>
     <meta charset="UTF-8">
-    <title>Panel Pasażera</title>
+    <title>Panel Pasażera - BADA Airlines</title>
     <link rel="stylesheet" th:href="@{/webjars/bootstrap/5.3.3/css/bootstrap.min.css}">
 </head>
 <body class="bg-light">
 <div th:replace="~{fragments/navbar :: navbar}"></div>
 
-<div class="container">
-    <div th:if="${param.logout}" class="alert alert-success alert-dismissible fade show">
-        Zostałeś poprawnie wylogowany z systemu.
+<div class="container pb-5">
+    <div class="p-4 mb-4 bg-white rounded-3 shadow-sm border border-success">
+        <h1 class="display-6 fw-bold text-success">Panel Pasażera</h1>
+        <p class="text-muted mb-0" th:if="${pasazer != null}">
+            Witaj, <strong th:text="${pasazer.imie + ' ' + pasazer.nazwisko}">Jan Kowalski</strong>
+            (<span th:text="${pasazer.email}">jan.kowalski@example.com</span>) |
+            Dokument: <span class="badge bg-light text-dark border" th:text="${pasazer.numerDokumentu}">EA1234567</span>
+        </p>
+        <p class="text-muted mb-0" th:if="${pasazer == null}">
+            Podgląd własnych biletów, rezerwacja nowych lotów oraz edycja danych kontaktowych.
+        </p>
     </div>
 
-    <div class="p-5 mb-4 bg-white rounded-3 shadow-sm border">
-        <h1 class="display-6 fw-bold text-primary">Witamy w systemie BADA Airlines</h1>
-        <p class="col-md-8 fs-5 text-muted">
-            System obsługi połączeń lotniczych, rezerwacji biletów oraz zarządzania flotą przewoźnika.
-        </p>
-        <a th:href="@{/login}" class="btn btn-primary btn-lg">Przejdź do logowania</a>
+    <!-- Sekcja 1: Bilety przypisane wyłącznie do zalogowanego pasażera -->
+    <div class="card shadow-sm mb-4">
+        <div class="card-header bg-success text-white d-flex justify-content-between align-items-center">
+            <span class="fw-bold">Moje wykupione bilety</span>
+            <span class="badge bg-light text-success" th:text="'Liczba biletów: ' + ${#lists.size(mojeBilety)}">Liczba biletów: 0</span>
+        </div>
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead class="table-light">
+                    <tr>
+                        <th>Nr lotu</th>
+                        <th>Kierunek</th>
+                        <th>Data i godzina odlotu</th>
+                        <th>Miejsce</th>
+                        <th>Klasa podróży</th>
+                        <th>Bagaż w cenie</th>
+                        <th>Cena</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    <tr th:if="${#lists.isEmpty(mojeBilety)}">
+                        <td colspan="7" class="text-center text-muted py-4">Nie masz jeszcze żadnych wykupionych biletów.</td>
+                    </tr>
+                    <tr th:each="b : ${mojeBilety}">
+                        <td class="fw-bold text-success" th:text="${b.lot.numerLotu}">LO281</td>
+                        <td>
+                            <span class="fw-semibold" th:text="${b.lot.trasa.lotniskoOdlotu.miasto + ' → ' + b.lot.trasa.lotniskoPrzylotu.miasto}">Warszawa → Londyn</span>
+                            <br>
+                            <small class="text-muted" th:text="${b.lot.trasa.lotniskoOdlotu.kodIata + ' → ' + b.lot.trasa.lotniskoPrzylotu.kodIata}">WAW → LHR</small>
+                        </td>
+                        <td th:text="${#temporals.format(b.lot.planowanyOdlot, 'yyyy-MM-dd HH:mm')}">2026-11-20 07:30</td>
+                        <td><span class="badge bg-primary" th:text="${b.nrMiejsca}">12A</span></td>
+                        <td th:text="${b.klasaPodrozy.nazwa}">Economy</td>
+                        <td th:text="${b.klasaPodrozy.maksymalnyBagazKg + ' kg'}">23 kg</td>
+                        <td class="fw-semibold" th:text="${#numbers.formatDecimal(b.cena, 1, 2) + ' PLN'}">650.00 PLN</td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- Sekcja 2: Rozkład dostępnych lotów -->
+    <div class="card shadow-sm">
+        <div class="card-header bg-primary text-white fw-bold">
+            Aktualny rozkład lotów BADA Airlines
+        </div>
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead class="table-light">
+                    <tr>
+                        <th>Nr lotu</th>
+                        <th>Trasa</th>
+                        <th>Odlot</th>
+                        <th>Przylot</th>
+                        <th>Samolot</th>
+                        <th>Status</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    <tr th:each="lot : ${dostepneLoty}">
+                        <td class="fw-bold" th:text="${lot.numerLotu}">LO281</td>
+                        <td th:text="${lot.trasa.lotniskoOdlotu.miasto + ' (' + lot.trasa.lotniskoOdlotu.kodIata + ') → ' + lot.trasa.lotniskoPrzylotu.miasto + ' (' + lot.trasa.lotniskoPrzylotu.kodIata + ')'}">
+                            Warszawa (WAW) → Londyn (LHR)
+                        </td>
+                        <td th:text="${#temporals.format(lot.planowanyOdlot, 'yyyy-MM-dd HH:mm')}">2026-11-20 07:30</td>
+                        <td th:text="${#temporals.format(lot.planowanyPrzylot, 'yyyy-MM-dd HH:mm')}">2026-11-20 10:15</td>
+                        <td th:text="${lot.samolot.typSamolotu.producent + ' ' + lot.samolot.typSamolotu.model}">Boeing 737 MAX 8</td>
+                        <td><span class="badge bg-info text-dark" th:text="${lot.statusLotu}">L</span></td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
     </div>
 </div>
+
+<script th:src="@{/webjars/bootstrap/5.3.3/js/bootstrap.bundle.min.js}"></script>
 </body>
 </html>

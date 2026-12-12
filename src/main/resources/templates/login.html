@@ -8,27 +8,46 @@
 <body class="bg-light">
 <div th:replace="~{fragments/navbar :: navbar}"></div>
 
-<div class="container" style="max-width: 440px;">
-    <div th:if="${param.error}" class="alert alert-danger">
-        Nieprawidłowy login lub hasło. Spróbuj ponownie.
-    </div>
+<div class="container pb-5">
+    <div class="row justify-content-center">
+        <div class="col-md-5">
+            <div class="card shadow-sm border-0">
+                <div class="card-header bg-primary text-white fw-bold">
+                    Logowanie do systemu BADA Airlines
+                </div>
+                <div class="card-body p-4">
+                    <div th:if="${param.registered}" class="alert alert-success">
+                        Konto zostało utworzone! Możesz się teraz zalogować.
+                    </div>
+                    <div th:if="${param.error}" class="alert alert-danger">
+                        Nieprawidłowy login lub hasło.
+                    </div>
 
-    <div class="card shadow-sm">
-        <div class="card-body p-4">
-            <h4 class="card-title mb-3 text-center">Logowanie do systemu</h4>
-            <form th:action="@{/login}" method="post">
-                <div class="mb-3">
-                    <label class="form-label">Login / E-mail</label>
-                    <input type="text" name="username" class="form-control" placeholder="np. jan.kowalski@example.com" required>
+                    <form th:action="@{/login}" method="post">
+                        <div class="mb-3">
+                            <label class="form-label">Login lub e-mail</label>
+                            <input type="text" name="username" class="form-control" placeholder="np. jan.kowalski@example.com" required autofocus>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Hasło</label>
+                            <input type="password" name="password" class="form-control" required>
+                        </div>
+                        <div class="d-grid">
+                            <button type="submit" class="btn btn-primary btn-lg">Zaloguj się</button>
+                        </div>
+                    </form>
+
+                    <div class="mt-3 text-center">
+                        <a th:href="@{/register}" class="text-decoration-none">
+                            Nie masz konta? Zarejestruj się jako pasażer
+                        </a>
+                    </div>
                 </div>
-                <div class="mb-3">
-                    <label class="form-label">Hasło</label>
-                    <input type="password" name="password" class="form-control" placeholder="Wpisz hasło" required>
-                </div>
-                <button type="submit" class="btn btn-primary w-100">Zaloguj się</button>
-            </form>
+            </div>
         </div>
     </div>
 </div>
+
+<script th:src="@{/webjars/bootstrap/5.3.3/js/bootstrap.bundle.min.js}"></script>
 </body>
 </html>

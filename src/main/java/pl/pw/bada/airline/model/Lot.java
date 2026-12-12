@@ -1,0 +1,54 @@
+package pl.pw.bada.airline.model;
+
+import jakarta.persistence.*;
+import java.time.LocalDateTime;
+
+@Entity
+@Table(name = "Loty")
+public class Lot {
+    @Id
+    @GeneratedValue(strategy = GenerationType.SEQUENCE, generator = "lot_seq")
+    @SequenceGenerator(name = "lot_seq", sequenceName = "SEQ_LOTY", allocationSize = 1)
+    @Column(name = "ID_lotu")
+    private Integer id;
+
+    @Column(name = "Numer_lotu")
+    private String numerLotu;
+
+    @Column(name = "Planowany_odlot")
+    private LocalDateTime planowanyOdlot;
+
+    @Column(name = "Planowany_przylot")
+    private LocalDateTime planowanyPrzylot;
+
+    @Column(name = "Status_lotu")
+    private String statusLotu;
+
+    @Column(name = "Bramka")
+    private String bramka;
+
+    @ManyToOne
+    @JoinColumn(name = "ID_trasy")
+    private Trasa trasa;
+
+    @ManyToOne
+    @JoinColumn(name = "ID_samolotu")
+    private Samolot samolot;
+
+    public Integer getId() { return id; }
+    public void setId(Integer id) { this.id = id; }
+    public String getNumerLotu() { return numerLotu; }
+    public void setNumerLotu(String numerLotu) { this.numerLotu = numerLotu; }
+    public LocalDateTime getPlanowanyOdlot() { return planowanyOdlot; }
+    public void setPlanowanyOdlot(LocalDateTime planowanyOdlot) { this.planowanyOdlot = planowanyOdlot; }
+    public LocalDateTime getPlanowanyPrzylot() { return planowanyPrzylot; }
+    public void setPlanowanyPrzylot(LocalDateTime planowanyPrzylot) { this.planowanyPrzylot = planowanyPrzylot; }
+    public String getStatusLotu() { return statusLotu; }
+    public void setStatusLotu(String statusLotu) { this.statusLotu = statusLotu; }
+    public String getBramka() { return bramka; }
+    public void setBramka(String bramka) { this.bramka = bramka; }
+    public Trasa getTrasa() { return trasa; }
+    public void setTrasa(Trasa trasa) { this.trasa = trasa; }
+    public Samolot getSamolot() { return samolot; }
+    public void setSamolot(Samolot samolot) { this.samolot = samolot; }
+}

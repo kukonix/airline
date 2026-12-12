@@ -2,24 +2,115 @@
 <html xmlns:th="http://www.thymeleaf.org">
 <head>
     <meta charset="UTF-8">
-    <title>Panel administratora</title>
+    <title>Panel Administratora - BADA Airlines</title>
     <link rel="stylesheet" th:href="@{/webjars/bootstrap/5.3.3/css/bootstrap.min.css}">
 </head>
 <body class="bg-light">
 <div th:replace="~{fragments/navbar :: navbar}"></div>
 
-<div class="container">
-    <div th:if="${param.logout}" class="alert alert-success alert-dismissible fade show">
-        Zostałeś poprawnie wylogowany z systemu.
+<div class="container pb-5">
+    <div class="p-4 mb-4 bg-white rounded-3 shadow-sm border border-primary">
+        <h1 class="display-6 fw-bold text-primary">Panel Administratora</h1>
     </div>
 
-    <div class="p-5 mb-4 bg-white rounded-3 shadow-sm border">
-        <h1 class="display-6 fw-bold text-primary">Witamy w systemie BADA Airlines</h1>
-        <p class="col-md-8 fs-5 text-muted">
-            System obsługi połączeń lotniczych, rezerwacji biletów oraz zarządzania flotą przewoźnika.
-        </p>
-        <a th:href="@{/login}" class="btn btn-primary btn-lg">Przejdź do logowania</a>
+    <!-- Sekcja 1: Siatka lotów z bazy danych -->
+    <div class="card shadow-sm mb-4">
+        <div class="card-header bg-primary text-white d-flex justify-content-between align-items-center">
+            <span class="fw-bold">Aktualna siatka lotów (dane z bazy H2)</span>
+            <span class="badge bg-light text-primary" th:text="'Liczba lotów: ' + ${#lists.size(loty)}">Liczba lotów: 0</span>
+        </div>
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead class="table-light">
+                    <tr>
+                        <th>Nr lotu</th>
+                        <th>Trasa</th>
+                        <th>Planowany odlot</th>
+                        <th>Planowany przylot</th>
+                        <th>Samolot</th>
+                        <th>Bramka</th>
+                        <th>Status</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    <tr th:if="${#lists.isEmpty(loty)}">
+                        <td colspan="7" class="text-center text-muted py-4">Brak zaplanowanych lotów w bazie danych.</td>
+                    </tr>
+                    <tr th:each="lot : ${loty}">
+                        <td class="fw-bold text-primary" th:text="${lot.numerLotu}">LO281</td>
+                        <td>
+                            <span class="fw-semibold" th:text="${lot.trasa.lotniskoOdlotu.kodIata + ' → ' + lot.trasa.lotniskoPrzylotu.kodIata}">WAW → LHR</span>
+                            <br>
+                            <small class="text-muted" th:text="${lot.trasa.lotniskoOdlotu.miasto + ' – ' + lot.trasa.lotniskoPrzylotu.miasto}">Warszawa – Londyn</small>
+                        </td>
+                        <td th:text="${#temporals.format(lot.planowanyOdlot, 'yyyy-MM-dd HH:mm')}">2026-11-20 07:30</td>
+                        <td th:text="${#temporals.format(lot.planowanyPrzylot, 'yyyy-MM-dd HH:mm')}">2026-11-20 10:15</td>
+                        <td>
+                            <span th:text="${lot.samolot.typSamolotu.producent + ' ' + lot.samolot.typSamolotu.model}">Boeing 737 MAX 8</span>
+                            <span class="badge bg-secondary ms-1" th:text="${lot.samolot.numerRejestracyjny}">SP-LVA</span>
+                        </td>
+                        <td th:text="${lot.bramka != null ? lot.bramka : '—'}">G12</td>
+                        <td>
+                            <span class="badge"
+                                  th:classappend="${lot.statusLotu == 'L' ? 'bg-success' : (lot.statusLotu == 'P' ? 'bg-primary' : (lot.statusLotu == 'O' ? 'bg-warning text-dark' : 'bg-info text-dark'))}"
+                                  th:text="${lot.statusLotu == 'L' ? 'Wylądował (L)' : (lot.statusLotu == 'P' ? 'Planowany (P)' : (lot.statusLotu == 'S' ? 'W trakcie (S)' : lot.statusLotu))}">
+                                Status
+                            </span>
+                        </td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- Sekcja 2: Podgląd wszystkich biletów pasażerów -->
+    <div class="card shadow-sm">
+        <div class="card-header bg-dark text-white d-flex justify-content-between align-items-center">
+            <span class="fw-bold">Wszystkie rezerwacje i bilety w systemie</span>
+            <span class="badge bg-light text-dark" th:text="'Liczba biletów: ' + ${#lists.size(bilety)}">Liczba biletów: 0</span>
+        </div>
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead class="table-light">
+                    <tr>
+                        <th>ID</th>
+                        <th>Pasażer</th>
+                        <th>Nr lotu</th>
+                        <th>Trasa</th>
+                        <th>Miejsce</th>
+                        <th>Klasa</th>
+                        <th>Cena</th>
+                        <th>Data zakupu</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    <tr th:if="${#lists.isEmpty(bilety)}">
+                        <td colspan="8" class="text-center text-muted py-4">Brak zarejestrowanych biletów w bazie.</td>
+                    </tr>
+                    <tr th:each="b : ${bilety}">
+                        <td th:text="${b.id}">1</td>
+                        <td>
+                            <span class="fw-semibold" th:text="${b.pasazer.imie + ' ' + b.pasazer.nazwisko}">Jan Kowalski</span>
+                            <br>
+                            <small class="text-muted" th:text="${b.pasazer.email}">jan.kowalski@example.com</small>
+                        </td>
+                        <td class="fw-bold" th:text="${b.lot.numerLotu}">LO281</td>
+                        <td th:text="${b.lot.trasa.lotniskoOdlotu.kodIata + ' → ' + b.lot.trasa.lotniskoPrzylotu.kodIata}">WAW → LHR</td>
+                        <td><span class="badge bg-secondary" th:text="${b.nrMiejsca}">12A</span></td>
+                        <td th:text="${b.klasaPodrozy.nazwa}">Economy</td>
+                        <td class="fw-semibold" th:text="${#numbers.formatDecimal(b.cena, 1, 2) + ' PLN'}">650.00 PLN</td>
+                        <td th:text="${b.dataZakupu}">2026-10-15</td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
     </div>
 </div>
+
+<script th:src="@{/webjars/bootstrap/5.3.3/js/bootstrap.bundle.min.js}"></script>
 </body>
 </html>

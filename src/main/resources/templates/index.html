@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org">
+<html xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
 <head>
     <meta charset="UTF-8">
     <title>BADA Airlines - System Rezerwacji Lotów</title>
@@ -18,8 +18,24 @@
         <p class="col-md-8 fs-5 text-muted">
             System obsługi połączeń lotniczych, rezerwacji biletów oraz zarządzania flotą przewoźnika.
         </p>
-        <a th:href="@{/login}" class="btn btn-primary btn-lg">Przejdź do logowania</a>
+
+        <!-- Przyciski widoczne tylko dla niezalogowanych -->
+        <div sec:authorize="!isAuthenticated()">
+            <a th:href="@{/login}" class="btn btn-primary btn-lg">
+                Przejdź do logowania
+            </a>
+            <a th:href="@{/register}" class="btn btn-outline-primary btn-lg ms-2">
+                Zarejestruj się
+            </a>
+        </div>
+
+        <!-- Przycisk widoczny po zalogowaniu -->
+        <a sec:authorize="isAuthenticated()" th:href="@{/dashboard}" class="btn btn-success btn-lg">
+            Przejdź do mojego panelu
+        </a>
     </div>
 </div>
+
+<script th:src="@{/webjars/bootstrap/5.3.3/js/bootstrap.bundle.min.js}"></script>
 </body>
 </html>

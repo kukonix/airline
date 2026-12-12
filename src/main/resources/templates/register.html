@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title>Rejestracja Pasażera - BADA Airlines</title>
+    <link rel="stylesheet" th:href="@{/webjars/bootstrap/5.3.3/css/bootstrap.min.css}">
+</head>
+<body class="bg-light">
+<div th:replace="~{fragments/navbar :: navbar}"></div>
+
+<div class="container pb-5">
+    <div class="row justify-content-center">
+        <div class="col-md-8 col-lg-6">
+            <div class="card shadow-sm border-0">
+                <div class="card-header bg-primary text-white fw-bold">
+                    Rejestracja nowego konta pasażera
+                </div>
+                <div class="card-body p-4">
+                    <div th:if="${error}" class="alert alert-danger" th:text="${error}">Błąd rejestracji</div>
+
+                    <form th:action="@{/register}" method="post">
+                        <h6 class="text-muted mb-3">Dane osobowe i logowanie</h6>
+                        <div class="row g-3 mb-3">
+                            <div class="col-md-6">
+                                <label class="form-label">Imię *</label>
+                                <input type="text" name="imie" class="form-control" required maxlength="30">
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label">Nazwisko *</label>
+                                <input type="text" name="nazwisko" class="form-control" required maxlength="40">
+                            </div>
+                        </div>
+
+                        <div class="row g-3 mb-3">
+                            <div class="col-md-6">
+                                <label class="form-label">Adres e-mail (login) *</label>
+                                <input type="email" name="email" class="form-control" required maxlength="60">
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label">Hasło *</label>
+                                <input type="password" name="haslo" class="form-control" required minlength="4">
+                            </div>
+                        </div>
+
+                        <div class="row g-3 mb-3">
+                            <div class="col-md-4">
+                                <label class="form-label">Nr dokumentu *</label>
+                                <input type="text" name="numerDokumentu" class="form-control" placeholder="np. AB1234567" required maxlength="20">
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label">Data urodzenia *</label>
+                                <input type="date" name="dataUrodzenia" class="form-control" required>
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label">Telefon</label>
+                                <input type="text" name="nrTelefonu" class="form-control" placeholder="+48..." maxlength="15">
+                            </div>
+                        </div>
+
+                        <hr class="my-4">
+                        <h6 class="text-muted mb-3">Adres zamieszkania</h6>
+                        <div class="row g-3 mb-4">
+                            <div class="col-md-6">
+                                <label class="form-label">Ulica *</label>
+                                <input type="text" name="ulica" class="form-control" required maxlength="60">
+                            </div>
+                            <div class="col-md-3">
+                                <label class="form-label">Nr domu *</label>
+                                <input type="text" name="numerDomu" class="form-control" required maxlength="10">
+                            </div>
+                            <div class="col-md-3">
+                                <label class="form-label">Miasto *</label>
+                                <input type="text" name="miasto" class="form-control" required maxlength="50">
+                            </div>
+                        </div>
+
+                        <div class="d-grid gap-2">
+                            <button type="submit" class="btn btn-primary btn-lg">Zarejestruj się</button>
+                            <a th:href="@{/login}" class="btn btn-outline-secondary">Masz już konto? Zaloguj się</a>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script th:src="@{/webjars/bootstrap/5.3.3/js/bootstrap.bundle.min.js}"></script>
+</body>
+</html>
