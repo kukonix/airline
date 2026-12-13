@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title>Załoga i Kadry - Admin BADA Airlines</title>
+    <link rel="stylesheet" th:href="@{/webjars/bootstrap/5.3.3/css/bootstrap.min.css}">
+</head>
+<body class="bg-light">
+<div th:replace="~{fragments/navbar :: navbar}"></div>
+
+<div class="container pb-5">
+    <a th:href="@{/admin/panel}" class="btn btn-outline-secondary btn-sm mb-2">← Powrót do pulpitu Admina</a>
+    <h2 class="h4 fw-bold text-info mb-4">Zarządzanie Załogą Lotniczą i Personelem</h2>
+
+    <div th:if="${success}" class="alert alert-success" th:text="${success}"></div>
+    <div th:if="${error}" class="alert alert-danger" th:text="${error}"></div>
+
+    <div class="row g-4">
+        <div class="col-lg-4">
+            <div class="card shadow-sm border-0">
+                <div class="card-header bg-primary text-white fw-bold">+ Zatrudnij nowego członka załogi</div>
+                <div class="card-body">
+                    <form th:action="@{/admin/zaloga/dodaj}" method="post" class="row g-2">
+                        <div class="col-6">
+                            <label class="form-label small">Imię *</label>
+                            <input type="text" name="imie" class="form-control form-control-sm" required>
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label small">Nazwisko *</label>
+                            <input type="text" name="nazwisko" class="form-control form-control-sm" required>
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label small">PESEL (11 cyfr) *</label>
+                            <input type="text" name="pesel" class="form-control form-control-sm" maxlength="11" minlength="11" required>
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label small">Data urodzenia *</label>
+                            <input type="date" name="dataUrodzenia" class="form-control form-control-sm" required>
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label small">Rola / Stanowisko *</label>
+                            <select name="stanowiskoId" class="form-select form-select-sm" required>
+                                <option th:each="st : ${stanowiska}" th:value="${st.id}" th:text="${st.nazwa + ' (' + st.wynagrodzenie + ' PLN)'}"></option>
+                            </select>
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label small">Nr licencji lotniczej</label>
+                            <input type="text" name="nrLicencji" class="form-control form-control-sm text-uppercase" placeholder="np. ATPL-PL-3012">
+                        </div>
+                        <div class="col-5">
+                            <label class="form-label small">Miasto *</label>
+                            <input type="text" name="miasto" class="form-control form-control-sm" value="Warszawa" required>
+                        </div>
+                        <div class="col-5">
+                            <label class="form-label small">Ulica *</label>
+                            <input type="text" name="ulica" class="form-control form-control-sm" value="Lotnicza" required>
+                        </div>
+                        <div class="col-2">
+                            <label class="form-label small">Nr *</label>
+                            <input type="text" name="numerDomu" class="form-control form-control-sm" value="1" required>
+                        </div>
+                        <div class="col-12 mt-3">
+                            <button type="submit" class="btn btn-primary btn-sm w-100">Dodaj członka załogi</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-8">
+            <div class="card shadow-sm border-0">
+                <div class="card-header bg-dark text-white fw-bold">Aktualny personel i załogi lotnicze</div>
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead class="table-light">
+                        <tr>
+                            <th>Imię i nazwisko</th>
+                            <th>Rola / Stanowisko</th>
+                            <th>Nr licencji</th>
+                            <th>PESEL</th>
+                            <th class="text-end">Akcja</th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        <tr th:each="p : ${pracownicy}">
+                            <td class="fw-semibold" th:text="${p.imie + ' ' + p.nazwisko}">Marek Zielinski</td>
+                            <td><span class="badge bg-info text-dark" th:text="${p.aktualneStanowisko}">Kapitan</span></td>
+                            <td th:text="${p.nrLicencjiLotniczej != null ? p.nrLicencjiLotniczej : '—'}">ATPL-PL-1001</td>
+                            <td class="small text-muted" th:text="${p.pesel}">80051212345</td>
+                            <td class="text-end">
+                                <form th:action="@{/admin/zaloga/usun/{id}(id=${p.id})}" method="post" onsubmit="return confirm('Usunąć pracownika?');">
+                                    <button type="submit" class="btn btn-outline-danger btn-sm">Usuń</button>
+                                </form>
+                            </td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script th:src="@{/webjars/bootstrap/5.3.3/js/bootstrap.bundle.min.js}"></script>
+</body>
+</html>

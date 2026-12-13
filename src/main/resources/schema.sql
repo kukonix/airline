@@ -1,4 +1,4 @@
-CREATE TABLE Kraje (
+CREATE TABLE IF NOT EXISTS Kraje (
                        ID_kraju INTEGER NOT NULL,
                        Nazwa VARCHAR2(60) NOT NULL,
                        Kod_ISO CHAR(2) NOT NULL,
@@ -7,7 +7,7 @@ CREATE TABLE Kraje (
                        CONSTRAINT UQ_Kraje_ISO UNIQUE (Kod_ISO)
 );
 
-CREATE TABLE Poczty (
+CREATE TABLE IF NOT EXISTS Poczty (
                         ID_poczty INTEGER NOT NULL,
                         Kod_pocztowy VARCHAR2(10) NOT NULL,
                         Poczta VARCHAR2(60) NOT NULL,
@@ -15,7 +15,7 @@ CREATE TABLE Poczty (
                         CONSTRAINT UQ_Poczty_Kod UNIQUE (Kod_pocztowy)
 );
 
-CREATE TABLE Adresy (
+CREATE TABLE IF NOT EXISTS Adresy (
                         ID_adresu INTEGER NOT NULL,
                         Ulica VARCHAR2(60) NOT NULL,
                         Numer_domu VARCHAR2(10) NOT NULL,
@@ -28,7 +28,7 @@ CREATE TABLE Adresy (
                         CONSTRAINT FK_Adresy_Kraje FOREIGN KEY (ID_kraju) REFERENCES Kraje (ID_kraju)
 );
 
-CREATE TABLE Lotniska (
+CREATE TABLE IF NOT EXISTS Lotniska (
                           ID_lotniska INTEGER NOT NULL,
                           Kod_IATA CHAR(3) NOT NULL,
                           Kod_ICAO CHAR(4) NOT NULL,
@@ -44,7 +44,7 @@ CREATE TABLE Lotniska (
                           CONSTRAINT FK_Lotniska_Kraje FOREIGN KEY (ID_kraju) REFERENCES Kraje (ID_kraju)
 );
 
-CREATE TABLE Trasy (
+CREATE TABLE IF NOT EXISTS Trasy (
                        ID_trasy INTEGER NOT NULL,
                        Kod_trasy VARCHAR2(10) NOT NULL,
                        Dystans_km INTEGER NOT NULL,
@@ -62,7 +62,7 @@ CREATE TABLE Trasy (
                        CONSTRAINT FK_Trasy_Przylot FOREIGN KEY (ID_lotniska_przylotu) REFERENCES Lotniska (ID_lotniska)
 );
 
-CREATE TABLE Typy_Samolotow (
+CREATE TABLE IF NOT EXISTS Typy_Samolotow (
                                 ID_typu INTEGER NOT NULL,
                                 Producent VARCHAR2(40) NOT NULL,
                                 Model VARCHAR2(40) NOT NULL,
@@ -75,7 +75,7 @@ CREATE TABLE Typy_Samolotow (
                                 CONSTRAINT CHK_Typy_Zaloga CHECK (Wymagana_zaloga > 0)
 );
 
-CREATE TABLE Klasy_Podrozy (
+CREATE TABLE IF NOT EXISTS Klasy_Podrozy (
                                ID_klasy INTEGER NOT NULL,
                                Nazwa VARCHAR2(30) NOT NULL,
                                Maksymalny_bagaz_kg INTEGER NOT NULL,
@@ -86,7 +86,7 @@ CREATE TABLE Klasy_Podrozy (
                                CONSTRAINT CHK_Klasy_Posilek CHECK (Czy_posilek_w_cenie IN ('T', 'N'))
 );
 
-CREATE TABLE Konfiguracje_Miejsc (
+CREATE TABLE IF NOT EXISTS Konfiguracje_Miejsc (
                                      ID_typu INTEGER NOT NULL,
                                      ID_klasy INTEGER NOT NULL,
                                      Liczba_miejsc INTEGER NOT NULL,
@@ -96,7 +96,7 @@ CREATE TABLE Konfiguracje_Miejsc (
                                      CONSTRAINT FK_Konfig_Klasy FOREIGN KEY (ID_klasy) REFERENCES Klasy_Podrozy (ID_klasy)
 );
 
-CREATE TABLE Samoloty (
+CREATE TABLE IF NOT EXISTS Samoloty (
                           ID_samolotu INTEGER NOT NULL,
                           Numer_rejestracyjny VARCHAR2(10) NOT NULL,
                           Numer_seryjny VARCHAR2(30) NOT NULL,
@@ -114,7 +114,7 @@ CREATE TABLE Samoloty (
                           CONSTRAINT FK_Samoloty_Typy FOREIGN KEY (ID_typu) REFERENCES Typy_Samolotow (ID_typu)
 );
 
-CREATE TABLE Typy_Przegladow (
+CREATE TABLE IF NOT EXISTS Typy_Przegladow (
                                  ID_typu_przegladu INTEGER NOT NULL,
                                  Kod CHAR(1) NOT NULL,
                                  Nazwa VARCHAR2(50) NOT NULL,
@@ -124,7 +124,7 @@ CREATE TABLE Typy_Przegladow (
                                  CONSTRAINT CHK_Typy_Przegl_Kod CHECK (Kod IN ('A', 'B', 'C', 'D'))
 );
 
-CREATE TABLE Przeglady_Techniczne (
+CREATE TABLE IF NOT EXISTS Przeglady_Techniczne (
                                       ID_przegladu INTEGER NOT NULL,
                                       Data_rozpoczecia DATE NOT NULL,
                                       Data_zakonczenia DATE,
@@ -140,7 +140,7 @@ CREATE TABLE Przeglady_Techniczne (
                                       CONSTRAINT FK_Przeglady_Typy FOREIGN KEY (ID_typu_przegladu) REFERENCES Typy_Przegladow (ID_typu_przegladu)
 );
 
-CREATE TABLE Loty (
+CREATE TABLE IF NOT EXISTS Loty (
                       ID_lotu INTEGER NOT NULL,
                       Numer_lotu VARCHAR2(10) NOT NULL,
                       Planowany_odlot TIMESTAMP NOT NULL,
@@ -159,7 +159,7 @@ CREATE TABLE Loty (
                       CONSTRAINT FK_Loty_Samoloty FOREIGN KEY (ID_samolotu) REFERENCES Samoloty (ID_samolotu)
 );
 
-CREATE TABLE Pasazerowie (
+CREATE TABLE IF NOT EXISTS Pasazerowie (
                              ID_pasazera INTEGER NOT NULL,
                              Imie VARCHAR2(30) NOT NULL,
                              Nazwisko VARCHAR2(40) NOT NULL,
@@ -167,6 +167,7 @@ CREATE TABLE Pasazerowie (
                              Data_urodzenia DATE NOT NULL,
                              Email VARCHAR2(60) NOT NULL,
                              Nr_telefonu CHAR(15),
+                             Haslo VARCHAR2(100),
                              ID_adresu INTEGER NOT NULL,
                              CONSTRAINT PK_Pasazerowie PRIMARY KEY (ID_pasazera),
                              CONSTRAINT UQ_Pasazerowie_Dok UNIQUE (Numer_dokumentu),
@@ -174,7 +175,7 @@ CREATE TABLE Pasazerowie (
                              CONSTRAINT FK_Pasazerowie_Adresy FOREIGN KEY (ID_adresu) REFERENCES Adresy (ID_adresu)
 );
 
-CREATE TABLE Bilety (
+CREATE TABLE IF NOT EXISTS Bilety (
                         ID_biletu INTEGER NOT NULL,
                         Nr_miejsca VARCHAR2(5) NOT NULL,
                         Cena NUMBER(10, 2) NOT NULL,
@@ -190,7 +191,7 @@ CREATE TABLE Bilety (
                         CONSTRAINT FK_Bilety_Klasy FOREIGN KEY (ID_klasy) REFERENCES Klasy_Podrozy (ID_klasy)
 );
 
-CREATE TABLE Pracownicy (
+CREATE TABLE IF NOT EXISTS Pracownicy (
                             ID_pracownika INTEGER NOT NULL,
                             Imie VARCHAR2(30) NOT NULL,
                             Nazwisko VARCHAR2(40) NOT NULL,
@@ -203,7 +204,7 @@ CREATE TABLE Pracownicy (
                             CONSTRAINT FK_Pracownicy_Adresy FOREIGN KEY (ID_adresu) REFERENCES Adresy (ID_adresu)
 );
 
-CREATE TABLE Stanowiska (
+CREATE TABLE IF NOT EXISTS Stanowiska (
                             ID_stanowiska INTEGER NOT NULL,
                             Nazwa VARCHAR2(30) NOT NULL,
                             Wynagrodzenie NUMBER(10, 2) NOT NULL,
@@ -212,7 +213,7 @@ CREATE TABLE Stanowiska (
                             CONSTRAINT CHK_Stanowiska_Wynag CHECK (Wynagrodzenie > 0)
 );
 
-CREATE TABLE Zatrudnienia (
+CREATE TABLE IF NOT EXISTS Zatrudnienia (
                               ID_pracownika INTEGER NOT NULL,
                               ID_stanowiska INTEGER NOT NULL,
                               Data_od DATE NOT NULL,
@@ -223,7 +224,7 @@ CREATE TABLE Zatrudnienia (
                               CONSTRAINT FK_Zatrudnienia_Stan FOREIGN KEY (ID_stanowiska) REFERENCES Stanowiska (ID_stanowiska)
 );
 
-CREATE TABLE Obsady_Lotow (
+CREATE TABLE IF NOT EXISTS Obsady_Lotow (
                               ID_lotu INTEGER NOT NULL,
                               ID_pracownika INTEGER NOT NULL,
                               CONSTRAINT PK_Obsady_Lotow PRIMARY KEY (ID_lotu, ID_pracownika),
@@ -232,8 +233,13 @@ CREATE TABLE Obsady_Lotow (
 );
 
 -- Sekwencje dla aplikacji webowej (startują od 100, żeby nie kolidować z danymi testowymi)
-CREATE SEQUENCE SEQ_ADRESY START WITH 100 INCREMENT BY 1;
-CREATE SEQUENCE SEQ_LOTY START WITH 100 INCREMENT BY 1;
-CREATE SEQUENCE SEQ_SAMOLOTY START WITH 100 INCREMENT BY 1;
-CREATE SEQUENCE SEQ_PASAZEROWIE START WITH 100 INCREMENT BY 1;
-CREATE SEQUENCE SEQ_BILETY START WITH 100 INCREMENT BY 1;
+CREATE SEQUENCE IF NOT EXISTS SEQ_ADRESY START WITH 100 INCREMENT BY 1;
+CREATE SEQUENCE IF NOT EXISTS SEQ_LOTY START WITH 100 INCREMENT BY 1;
+CREATE SEQUENCE IF NOT EXISTS SEQ_SAMOLOTY START WITH 100 INCREMENT BY 1;
+CREATE SEQUENCE IF NOT EXISTS SEQ_PASAZEROWIE START WITH 100 INCREMENT BY 1;
+CREATE SEQUENCE IF NOT EXISTS SEQ_BILETY START WITH 100 INCREMENT BY 1;
+CREATE SEQUENCE IF NOT EXISTS SEQ_PRZEGLADY START WITH 100 INCREMENT BY 1;
+CREATE SEQUENCE IF NOT EXISTS SEQ_LOTNISKA START WITH 100 INCREMENT BY 1;
+CREATE SEQUENCE IF NOT EXISTS SEQ_TRASY START WITH 100 INCREMENT BY 1;
+CREATE SEQUENCE IF NOT EXISTS SEQ_TYPY_SAMOLOTOW START WITH 100 INCREMENT BY 1;
+CREATE SEQUENCE IF NOT EXISTS SEQ_PRACOWNICY START WITH 100 INCREMENT BY 1;

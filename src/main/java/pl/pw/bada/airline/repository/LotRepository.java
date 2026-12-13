@@ -1,7 +1,25 @@
 package pl.pw.bada.airline.repository;
 
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 import pl.pw.bada.airline.model.Lot;
 
+import java.time.LocalDateTime;
+import java.util.List;
+
 public interface LotRepository extends JpaRepository<Lot, Integer> {
+
+    @Query("""
+           SELECT l FROM Lot l
+           WHERE (:odlotId IS NULL OR l.trasa.lotniskoOdlotu.id = :odlotId)
+             AND (:przylotId IS NULL OR l.trasa.lotniskoPrzylotu.id = :przylotId)
+             AND (:dataOd IS NULL OR l.planowanyOdlot >= :dataOd)
+             AND (:dataDo IS NULL OR l.planowanyOdlot < :dataDo)
+           ORDER BY l.planowanyOdlot ASC
+           """)
+    List<Lot> szukajLotow(@Param("odlotId") Integer odlotId,
+                          @Param("przylotId") Integer przylotId,
+                          @Param("dataOd") LocalDateTime dataOd,
+                          @Param("dataDo") LocalDateTime dataDo);
 }

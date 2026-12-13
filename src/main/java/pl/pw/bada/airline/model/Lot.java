@@ -2,6 +2,7 @@ package pl.pw.bada.airline.model;
 
 import jakarta.persistence.*;
 import java.time.LocalDateTime;
+import java.util.List;
 
 @Entity
 @Table(name = "Loty")
@@ -35,6 +36,15 @@ public class Lot {
     @JoinColumn(name = "ID_samolotu")
     private Samolot samolot;
 
+    @ManyToMany
+    @JoinTable(
+            name = "Obsady_Lotow",
+            joinColumns = @JoinColumn(name = "ID_lotu"),
+            inverseJoinColumns = @JoinColumn(name = "ID_pracownika")
+    )
+
+    private java.util.List<Pracownik> zaloga = new java.util.ArrayList<>();
+
     public Integer getId() { return id; }
     public void setId(Integer id) { this.id = id; }
     public String getNumerLotu() { return numerLotu; }
@@ -51,4 +61,6 @@ public class Lot {
     public void setTrasa(Trasa trasa) { this.trasa = trasa; }
     public Samolot getSamolot() { return samolot; }
     public void setSamolot(Samolot samolot) { this.samolot = samolot; }
+    public java.util.List<Pracownik> getZaloga() { return zaloga; }
+    public void setZaloga(List<Pracownik> zaloga) {this.zaloga = zaloga;}
 }

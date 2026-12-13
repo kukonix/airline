@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8">
+  <title>Flota Samolotów - Admin BADA Airlines</title>
+  <link rel="stylesheet" th:href="@{/webjars/bootstrap/5.3.3/css/bootstrap.min.css}">
+</head>
+<body class="bg-light">
+<div th:replace="~{fragments/navbar :: navbar}"></div>
+
+<div class="container pb-5">
+  <div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+      <a th:href="@{/admin/panel}" class="btn btn-outline-secondary btn-sm mb-2">← Powrót do pulpitu Admina</a>
+      <h2 class="h4 fw-bold text-primary mb-0">Zarządzanie Flotą i Przeglądami Technicznymi</h2>
+    </div>
+  </div>
+
+  <div th:if="${success}" class="alert alert-success" th:text="${success}"></div>
+  <div th:if="${error}" class="alert alert-danger" th:text="${error}"></div>
+
+  <!-- Sekcja 0: Typy samolotów i parametry techniczne -->
+  <div class="card shadow-sm border-0 mb-4">
+    <div class="card-header bg-dark text-white fw-bold">Typy samolotów we flocie (osiągi i konfiguracje miejsc)</div>
+    <div class="card-body">
+      <div class="table-responsive mb-3">
+        <table class="table table-sm table-bordered align-middle mb-0">
+          <thead class="table-light">
+          <tr>
+            <th>Producent i Model</th>
+            <th>Prędkość przelotowa</th>
+            <th>Zasięg maksymalny</th>
+            <th>Wymagana załoga</th>
+          </tr>
+          </thead>
+          <tbody>
+          <tr th:each="t : ${typySamolotow}">
+            <td class="fw-bold" th:text="${t.producent + ' ' + t.model}">Boeing 737 MAX 8</td>
+            <td th:text="${t.predkoscPrzelotowa + ' km/h'}">839 km/h</td>
+            <td class="text-primary fw-semibold" th:text="${t.zasiegKm + ' km'}">6570 km</td>
+            <td th:text="${t.wymaganaZaloga + ' os.'}">6 os.</td>
+          </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <form th:action="@{/admin/flota/typ/dodaj}" method="post" class="row g-2 bg-light p-3 rounded border">
+        <div class="col-12"><strong class="small text-primary">+ Zdefiniuj nowy typ samolotu z konfiguracją kabiny:</strong></div>
+        <div class="col-md-2">
+          <label class="form-label small">Producent *</label>
+          <input type="text" name="producent" class="form-control form-control-sm" placeholder="np. Airbus" required>
+        </div>
+        <div class="col-md-2">
+          <label class="form-label small">Model *</label>
+          <input type="text" name="modelSamolotu" class="form-control form-control-sm" placeholder="np. A330-300" required>
+        </div>
+        <div class="col-md-2">
+          <label class="form-label small">Prędkość (km/h) *</label>
+          <input type="number" min="200" name="predkoscPrzelotowa" class="form-control form-control-sm" placeholder="871" required>
+        </div>
+        <div class="col-md-2">
+          <label class="form-label small">Zasięg (km) *</label>
+          <input type="number" min="500" name="zasiegKm" class="form-control form-control-sm" placeholder="11750" required>
+        </div>
+        <div class="col-md-1">
+          <label class="form-label small">Załoga *</label>
+          <input type="number" min="2" name="wymaganaZaloga" class="form-control form-control-sm" placeholder="10" required>
+        </div>
+        <div class="col-md-1">
+          <label class="form-label small">M. Business *</label>
+          <input type="number" min="0" name="miejscaBusiness" class="form-control form-control-sm" value="24" required>
+        </div>
+        <div class="col-md-2">
+          <label class="form-label small">M. Economy *</label>
+          <input type="number" min="10" name="miejscaEconomy" class="form-control form-control-sm" value="256" required>
+        </div>
+        <div class="col-12 mt-2">
+          <button type="submit" class="btn btn-dark btn-sm">Zapisz nowy typ samolotu i konfigurację miejsc</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Lista samolotów -->
+  <div class="card shadow-sm border-0 mb-4">
+    <div class="card-header bg-primary text-white fw-bold">Posiadane samoloty</div>
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <thead class="table-light">
+        <tr>
+          <th>Rejestracja</th>
+          <th>Model</th>
+          <th>Nr seryjny</th>
+          <th>Nalot (h)</th>
+          <th>Status techniczny</th>
+          <th class="text-end">Akcje</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr th:each="s : ${samoloty}">
+          <td class="fw-bold text-primary" th:text="${s.numerRejestracyjny}">SP-LVA</td>
+          <td th:text="${s.typSamolotu.producent + ' ' + s.typSamolotu.model}">Boeing 737 MAX 8</td>
+          <td th:text="${s.numerSeryjny}">MSN-44071</td>
+          <td th:text="${s.wylataneGodziny + ' h'}">4520.5 h</td>
+          <td>
+            <form th:action="@{/admin/flota/status/{id}(id=${s.id})}" method="post" class="d-flex gap-1">
+              <select name="status" class="form-select form-select-sm" style="width: 155px;">
+                <option value="A" th:selected="${s.statusTechniczny == 'A'}">Aktywny (A)</option>
+                <option value="S" th:selected="${s.statusTechniczny == 'S'}">W serwisie (S)</option>
+                <option value="W" th:selected="${s.statusTechniczny == 'W'}">Wycofany (W)</option>
+              </select>
+              <button type="submit" class="btn btn-outline-primary btn-sm">Zapisz</button>
+            </form>
+          </td>
+          <td class="text-end">
+            <form th:action="@{/admin/flota/usun/{id}(id=${s.id})}" method="post" class="d-inline"
+                  onsubmit="return confirm('Czy na pewno usunąć ten samolot z floty?');">
+              <button type="submit" class="btn btn-outline-danger btn-sm">Usuń</button>
+            </form>
+          </td>
+        </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="row g-4 mb-4">
+    <!-- Formularz 1: Dodaj nowy samolot -->
+    <div class="col-lg-6">
+      <div class="card shadow-sm border-0 h-100">
+        <div class="card-header bg-success text-white fw-bold">+ Dodaj nowy samolot do floty</div>
+        <div class="card-body">
+          <form th:action="@{/admin/flota/dodaj}" method="post" class="row g-3">
+            <div class="col-md-6">
+              <label class="form-label">Typ samolotu *</label>
+              <select name="typId" class="form-select" required>
+                <option th:each="t : ${typySamolotow}" th:value="${t.id}" th:text="${t.producent + ' ' + t.model}"></option>
+              </select>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label">Nr rejestracyjny *</label>
+              <input type="text" name="numerRejestracyjny" class="form-control text-uppercase" placeholder="np. SP-LVC" required maxlength="10">
+            </div>
+            <div class="col-md-6">
+              <label class="form-label">Numer seryjny *</label>
+              <input type="text" name="numerSeryjny" class="form-control" placeholder="np. MSN-44099" required maxlength="30">
+            </div>
+            <div class="col-md-6">
+              <label class="form-label">Wylatane godziny *</label>
+              <input type="number" step="0.1" min="0" name="wylataneGodziny" class="form-control" value="0" required>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label">Data produkcji *</label>
+              <input type="date" name="dataProdukcji" class="form-control" required>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label">Data zakupu *</label>
+              <input type="date" name="dataZakupu" class="form-control" required>
+            </div>
+            <div class="col-12">
+              <button type="submit" class="btn btn-success w-100">Dodaj maszynę</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+
+    <!-- Formularz 2: Wyślij samolot na przegląd -->
+    <div class="col-lg-6">
+      <div class="card shadow-sm border-0 h-100">
+        <div class="card-header bg-warning text-dark fw-bold">🔧 Wyślij samolot na przegląd techniczny</div>
+        <div class="card-body">
+          <form th:action="@{/admin/flota/przeglad}" method="post" class="row g-3">
+            <div class="col-md-6">
+              <label class="form-label">Samolot *</label>
+              <select name="samolotId" class="form-select" required>
+                <option th:each="s : ${samoloty}" th:value="${s.id}" th:text="${s.numerRejestracyjny + ' (' + s.typSamolotu.model + ')'}"></option>
+              </select>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label">Rodzaj przeglądu *</label>
+              <select name="typPrzegladuId" class="form-select" required>
+                <option th:each="tp : ${typyPrzegladow}" th:value="${tp.id}" th:text="${tp.kod + ' - ' + tp.nazwa}"></option>
+              </select>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label">Szacowany koszt (PLN) *</label>
+              <input type="number" step="100" min="0" name="koszt" class="form-control" value="15000" required>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label">Opis zakresu / usterek</label>
+              <input type="text" name="opisUsterek" class="form-control" placeholder="np. Przegląd okresowy silników">
+            </div>
+            <div class="col-12">
+              <button type="submit" class="btn btn-warning text-dark fw-semibold w-100">Skieruj na serwis (zmienia status na S)</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Historia przeglądów technicznych -->
+  <div class="card shadow-sm border-0">
+    <div class="card-header bg-dark text-white fw-bold">Rejestr przeglądów technicznych</div>
+    <div class="table-responsive">
+      <table class="table table-sm table-hover mb-0">
+        <thead class="table-light">
+        <tr>
+          <th>Samolot</th>
+          <th>Typ przeglądu</th>
+          <th>Data rozpoczęcia</th>
+          <th>Koszt</th>
+          <th>Status / Wynik</th>
+          <th>Opis</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr th:each="p : ${przeglady}">
+          <td class="fw-bold" th:text="${p.samolot.numerRejestracyjny}">SP-LVA</td>
+          <td th:text="${p.typPrzegladu.nazwa}">Przeglad A-check</td>
+          <td th:text="${p.dataRozpoczecia}">2026-10-01</td>
+          <td th:text="${p.koszt + ' PLN'}">18500.00 PLN</td>
+          <td><span class="badge bg-info text-dark" th:text="${p.wynikInspekcji}">W trakcie</span></td>
+          <td th:text="${p.opisUsterek}">—</td>
+        </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<script th:src="@{/webjars/bootstrap/5.3.3/js/bootstrap.bundle.min.js}"></script>
+</body>
+</html>

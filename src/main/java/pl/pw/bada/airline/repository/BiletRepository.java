@@ -6,4 +6,6 @@ import java.util.List;
 
 public interface BiletRepository extends JpaRepository<Bilet, Integer> {
     List<Bilet> findByPasazerEmail(String email);
+    List<Bilet> findByLotId(Integer lotId);
+    boolean existsByLotIdAndNrMiejsca(Integer lotId, String nrMiejsca);
 }

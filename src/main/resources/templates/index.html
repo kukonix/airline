@@ -1,39 +1,30 @@
 <!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<html xmlns:th="http://www.thymeleaf.org">
 <head>
     <meta charset="UTF-8">
-    <title>BADA Airlines - System Rezerwacji Lotów</title>
+    <title>BADA Airlines - Wyszukiwarka i rezerwacja lotów</title>
     <link rel="stylesheet" th:href="@{/webjars/bootstrap/5.3.3/css/bootstrap.min.css}">
 </head>
 <body class="bg-light">
 <div th:replace="~{fragments/navbar :: navbar}"></div>
 
-<div class="container">
-    <div th:if="${param.logout}" class="alert alert-success alert-dismissible fade show">
+<div class="container pb-5">
+    <div th:if="${param.logout}" class="alert alert-success">
         Zostałeś poprawnie wylogowany z systemu.
     </div>
 
-    <div class="p-5 mb-4 bg-white rounded-3 shadow-sm border">
-        <h1 class="display-6 fw-bold text-primary">Witamy w systemie BADA Airlines</h1>
-        <p class="col-md-8 fs-5 text-muted">
-            System obsługi połączeń lotniczych, rezerwacji biletów oraz zarządzania flotą przewoźnika.
-        </p>
-
-        <!-- Przyciski widoczne tylko dla niezalogowanych -->
-        <div sec:authorize="!isAuthenticated()">
-            <a th:href="@{/login}" class="btn btn-primary btn-lg">
-                Przejdź do logowania
-            </a>
-            <a th:href="@{/register}" class="btn btn-outline-primary btn-lg ms-2">
-                Zarejestruj się
-            </a>
-        </div>
-
-        <!-- Przycisk widoczny po zalogowaniu -->
-        <a sec:authorize="isAuthenticated()" th:href="@{/dashboard}" class="btn btn-success btn-lg">
-            Przejdź do mojego panelu
-        </a>
+    <div th:if="${param.kupionoBilet}" class="alert alert-success shadow-sm">
+        <strong>Rezerwacja potwierdzona!</strong> Bilet nr <strong th:text="${param.kupionoBilet}">#100</strong>
+        na lot <strong th:text="${param.lot}">LO381</strong> (miejsce <strong th:text="${param.miejsce}">14A</strong>) został zapisany w systemie.
     </div>
+
+    <div class="mb-4">
+        <h1 class="h3 fw-bold text-primary mb-1">Zarezerwuj swój następny lot z BADA Airlines</h1>
+        <p class="text-muted mb-0">Wyszukaj połączenie i kup bilet od razu jako gość lub zaloguj się na swoje konto pasażera.</p>
+    </div>
+
+    <!-- Wyszukiwarka lotów dostępna od razu po wejściu na stronę -->
+    <div th:replace="~{fragments/search :: wyszukiwarka('/')}"></div>
 </div>
 
 <script th:src="@{/webjars/bootstrap/5.3.3/js/bootstrap.bundle.min.js}"></script>

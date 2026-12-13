@@ -26,6 +26,7 @@
                     <form th:action="@{/login}" method="post">
                         <div class="mb-3">
                             <label class="form-label">Login lub e-mail</label>
+                            <input type="hidden" name="redirect" th:value="${param.redirect}">
                             <input type="text" name="username" class="form-control" placeholder="np. jan.kowalski@example.com" required autofocus>
                         </div>
                         <div class="mb-3">

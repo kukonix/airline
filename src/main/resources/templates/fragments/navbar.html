@@ -4,16 +4,24 @@
 <nav th:fragment="navbar" class="navbar navbar-expand-lg navbar-dark bg-primary shadow-sm mb-4">
     <div class="container">
         <a class="navbar-brand fw-bold" th:href="@{/}">✈️ BADA Airlines</a>
-        <div class="ms-auto d-flex align-items-center gap-3">
-            <span sec:authorize="isAuthenticated()" class="text-white small">
-                Zalogowany jako: <strong sec:authentication="name">user</strong>
-            </span>
-            <a sec:authorize="!isAuthenticated()" th:href="@{/login}" class="btn btn-light btn-sm fw-semibold">
-                Zaloguj się
-            </a>
-            <form sec:authorize="isAuthenticated()" th:action="@{/logout}" method="post" class="m-0">
-                <button type="submit" class="btn btn-outline-light btn-sm">Wyloguj</button>
-            </form>
+
+        <div class="d-flex align-items-center gap-2 ms-auto">
+            <!-- Dla niezalogowanych -->
+            <div sec:authorize="!isAuthenticated()" class="d-flex gap-2">
+                <a th:href="@{/login}" class="btn btn-light btn-sm fw-semibold text-primary">Zaloguj</a>
+                <a th:href="@{/register}" class="btn btn-outline-light btn-sm">Zarejestruj</a>
+            </div>
+
+            <!-- Dla zalogowanych -->
+            <div sec:authorize="isAuthenticated()" class="d-flex align-items-center gap-3">
+                <a th:href="@{/dashboard}" class="btn btn-light btn-sm text-primary fw-semibold">Mój panel</a>
+                <span class="navbar-text text-white">
+                    Zalogowany jako: <strong sec:authentication="name">user</strong>
+                </span>
+                <form th:action="@{/logout}" method="post" class="m-0">
+                    <button type="submit" class="btn btn-outline-light btn-sm">Wyloguj</button>
+                </form>
+            </div>
         </div>
     </div>
 </nav>

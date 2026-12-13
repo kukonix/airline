@@ -48,9 +48,9 @@ INSERT INTO Loty VALUES (1, 'LO281', TIMESTAMP '2026-11-20 07:30:00', TIMESTAMP 
 INSERT INTO Loty VALUES (2, 'LO381', TIMESTAMP '2026-11-22 12:00:00', TIMESTAMP '2026-11-22 13:55:00', NULL, NULL, 'P', 'G04', 2, 3);
 INSERT INTO Loty VALUES (3, 'LO285', TIMESTAMP '2026-11-22 16:40:00', TIMESTAMP '2026-11-22 19:20:00', NULL, NULL, 'S', 'G09', 3, 1);
 
-INSERT INTO Pasazerowie VALUES (1, 'Jan', 'Kowalski', 'EA1234567', DATE '1990-04-12', 'jan.kowalski@example.com', '+48501234567', 1);
-INSERT INTO Pasazerowie VALUES (2, 'Anna', 'Nowak', 'EB7654321', DATE '1995-08-23', 'anna.nowak@example.com', '+48602345678', 2);
-INSERT INTO Pasazerowie VALUES (3, 'John', 'Smith', 'GB9988776', DATE '1985-01-30', 'j.smith@example.co.uk', '+447911123456', 3);
+INSERT INTO Pasazerowie VALUES (1, 'Jan', 'Kowalski', 'EA1234567', DATE '1990-04-12', 'jan.kowalski@example.com', '+48501234567', NULL, 1);
+INSERT INTO Pasazerowie VALUES (2, 'Anna', 'Nowak', 'EB7654321', DATE '1995-08-23', 'anna.nowak@example.com', '+48602345678', NULL, 2);
+INSERT INTO Pasazerowie VALUES (3, 'John', 'Smith', 'GB9988776', DATE '1985-01-30', 'j.smith@example.co.uk', '+447911123456', NULL, 3);
 
 INSERT INTO Bilety VALUES (1, '12A', 650.00, DATE '2026-10-15', 1, 1, 1);
 INSERT INTO Bilety VALUES (2, '02C', 1850.00, DATE '2026-10-18', 1, 2, 2);

@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title>Klienci i Rezerwacje - Admin BADA Airlines</title>
+    <link rel="stylesheet" th:href="@{/webjars/bootstrap/5.3.3/css/bootstrap.min.css}">
+</head>
+<body class="bg-light">
+<div th:replace="~{fragments/navbar :: navbar}"></div>
+
+<div class="container pb-5">
+    <a th:href="@{/admin/panel}" class="btn btn-outline-secondary btn-sm mb-2">← Powrót do pulpitu Admina</a>
+    <h2 class="h4 fw-bold text-dark mb-4">Klienci oraz Zarządzanie Rezerwacjami Pasażerów</h2>
+
+    <div th:if="${success}" class="alert alert-success" th:text="${success}"></div>
+    <div th:if="${error}" class="alert alert-danger" th:text="${error}"></div>
+
+    <!-- Sekcja 1: Edycja wykupionych biletów (widoczna na żywo dla pasażera) -->
+    <div class="card shadow-sm border-0 mb-4">
+        <div class="card-header bg-dark text-white fw-bold">
+            Wykupione bilety — zmiana lotu, miejsca lub klasy z poziomu administratora
+        </div>
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-light">
+                <tr>
+                    <th>ID</th>
+                    <th>Pasażer</th>
+                    <th>Lot</th>
+                    <th>Klasa podróży</th>
+                    <th>Miejsce</th>
+                    <th>Cena (PLN)</th>
+                    <th class="text-end">Akcje</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:each="b : ${bilety}">
+                    <form th:action="@{/admin/klienci/bilet/edytuj/{id}(id=${b.id})}" method="post">
+                        <td class="fw-bold" th:text="'#' + ${b.id}">#1</td>
+                        <td>
+                            <div class="fw-semibold" th:text="${b.pasazer.imie + ' ' + b.pasazer.nazwisko}">Jan Kowalski</div>
+                            <small class="text-muted" th:text="${b.pasazer.email}">jan@example.com</small>
+                        </td>
+                        <td>
+                            <select name="lotId" class="form-select form-select-sm">
+                                <option th:each="l : ${loty}"
+                                        th:value="${l.id}"
+                                        th:selected="${l.id == b.lot.id}"
+                                        th:text="${l.numerLotu + ' (' + l.trasa.kodTrasy + ')'}">
+                                </option>
+                            </select>
+                        </td>
+                        <td>
+                            <select name="klasaId" class="form-select form-select-sm">
+                                <option th:each="k : ${klasy}"
+                                        th:value="${k.id}"
+                                        th:selected="${k.id == b.klasaPodrozy.id}"
+                                        th:text="${k.nazwa}">
+                                </option>
+                            </select>
+                        </td>
+                        <td>
+                            <input type="text" name="nrMiejsca" class="form-control form-control-sm text-uppercase text-center fw-bold" style="width: 75px;" th:value="${b.nrMiejsca}" required>
+                        </td>
+                        <td>
+                            <input type="number" step="0.01" name="cena" class="form-control form-control-sm" style="width: 105px;" th:value="${b.cena}" required>
+                        </td>
+                        <td class="text-end text-nowrap">
+                            <button type="submit" class="btn btn-primary btn-sm">Zapisz zmiany</button>
+                    </form>
+                    <form th:action="@{/admin/klienci/bilet/usun/{id}(id=${b.id})}" method="post" class="d-inline"
+                          onsubmit="return confirm('Anulować ten bilet pasażera?');">
+                        <button type="submit" class="btn btn-outline-danger btn-sm">Anuluj bilet</button>
+                    </form>
+                    </td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Sekcja 2: Lista zarejestrowanych pasażerów i gości -->
+    <div class="card shadow-sm border-0">
+        <div class="card-header bg-primary text-white fw-bold">Baza pasażerów w systemie</div>
+        <div class="table-responsive">
+            <table class="table table-sm table-hover align-middle mb-0">
+                <thead class="table-light">
+                <tr>
+                    <th>ID</th>
+                    <th>Imię i nazwisko</th>
+                    <th>E-mail</th>
+                    <th>Nr dokumentu</th>
+                    <th>Telefon</th>
+                    <th>Typ konta</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:each="p : ${pasazerowie}">
+                    <td th:text="${p.id}">1</td>
+                    <td class="fw-semibold" th:text="${p.imie + ' ' + p.nazwisko}">Jan Kowalski</td>
+                    <td th:text="${p.email}">jan@example.com</td>
+                    <td th:text="${p.numerDokumentu}">EA1234567</td>
+                    <td th:text="${p.nrTelefonu != null ? p.nrTelefonu : '—'}">+48501234567</td>
+                    <td>
+                        <span th:if="${p.haslo != null || p.email == 'jan.kowalski@example.com'}" class="badge bg-success">Konto zarejestrowane</span>
+                        <span th:if="${p.haslo == null && p.email != 'jan.kowalski@example.com'}" class="badge bg-secondary">Zakup bez konta (Gość)</span>
+                    </td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<script th:src="@{/webjars/bootstrap/5.3.3/js/bootstrap.bundle.min.js}"></script>
+</body>
+</html>

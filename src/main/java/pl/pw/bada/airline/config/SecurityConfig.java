@@ -5,11 +5,8 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
-import org.springframework.security.core.userdetails.User;
-import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
-import org.springframework.security.provisioning.InMemoryUserDetailsManager;
 import org.springframework.security.web.SecurityFilterChain;
 
 @Configuration
@@ -22,28 +19,11 @@ public class SecurityConfig {
     }
 
     @Bean
-    public InMemoryUserDetailsManager userDetailsManager(PasswordEncoder encoder) {
-        UserDetails admin = User.builder()
-                .username("admin")
-                .password(encoder.encode("admin"))
-                .roles("ADMIN")
-                .build();
-
-        UserDetails pax = User.builder()
-                .username("jan.kowalski@example.com")
-                .password(encoder.encode("pasazer123"))
-                .roles("PAX")
-                .build();
-
-        return new InMemoryUserDetailsManager(admin, pax);
-    }
-
-    @Bean
     public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
         http
                 .authorizeHttpRequests(auth -> auth
                         .dispatcherTypeMatchers(DispatcherType.FORWARD, DispatcherType.ERROR).permitAll()
-                        .requestMatchers("/", "/login", "/register", "/favicon.ico", "/css/**", "/webjars/**", "/h2-console/**", "/error/**").permitAll()
+                        .requestMatchers("/", "/login", "/register", "/rezerwacja/**", "/favicon.ico", "/css/**", "/webjars/**", "/h2-console/**", "/error/**").permitAll()
                         .requestMatchers("/admin/**").hasRole("ADMIN")
                         .requestMatchers("/pax/**").hasRole("PAX")
                         .anyRequest().authenticated()
@@ -52,7 +32,14 @@ public class SecurityConfig {
                 .headers(headers -> headers.frameOptions(frame -> frame.sameOrigin()))
                 .formLogin(form -> form
                         .loginPage("/login")
-                        .defaultSuccessUrl("/dashboard", true)
+                        .successHandler((request, response, authentication) -> {
+                            String redirectUrl = request.getParameter("redirect");
+                            if (redirectUrl != null && redirectUrl.startsWith("/")) {
+                                response.sendRedirect(redirectUrl);
+                            } else {
+                                response.sendRedirect("/dashboard");
+                            }
+                        })
                         .failureUrl("/login?error=true")
                         .permitAll()
                 )

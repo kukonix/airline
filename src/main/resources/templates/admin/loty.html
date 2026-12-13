@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title>Loty, Trasy i Załogi - Admin BADA Airlines</title>
+    <link rel="stylesheet" th:href="@{/webjars/bootstrap/5.3.3/css/bootstrap.min.css}">
+</head>
+<body class="bg-light">
+<div th:replace="~{fragments/navbar :: navbar}"></div>
+
+<div class="container pb-5">
+    <a th:href="@{/admin/panel}" class="btn btn-outline-secondary btn-sm mb-2">← Powrót do pulpitu Admina</a>
+    <h2 class="h4 fw-bold text-success mb-4">Siatka Połączeń: Loty, Trasy, Lotniska i Załogi</h2>
+
+    <div th:if="${success}" class="alert alert-success" th:text="${success}"></div>
+    <div th:if="${error}" class="alert alert-danger fw-semibold" th:text="${error}"></div>
+
+    <!-- Rząd formularzy: Lotnisko | Trasa | Nowy lot (z kalkulatorem i cyklicznością) -->
+    <div class="row g-4 mb-4">
+        <!-- 1. Dodaj lotnisko docelowe -->
+        <div class="col-lg-3">
+            <div class="card shadow-sm border-0 h-100">
+                <div class="card-header bg-secondary text-white fw-bold">1. + Nowe lotnisko</div>
+                <div class="card-body">
+                    <form th:action="@{/admin/loty/lotnisko/dodaj}" method="post" class="row g-2">
+                        <div class="col-6">
+                            <label class="form-label small">IATA (3 zn.) *</label>
+                            <input type="text" name="kodIata" class="form-control form-control-sm text-uppercase" placeholder="LAX" maxlength="3" minlength="3" required>
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label small">ICAO (4 zn.) *</label>
+                            <input type="text" name="kodIcao" class="form-control form-control-sm text-uppercase" placeholder="KLAX" maxlength="4" minlength="4" required>
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label small">Nazwa lotniska *</label>
+                            <input type="text" name="nazwa" class="form-control form-control-sm" placeholder="Los Angeles Intl" required>
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label small">Miasto *</label>
+                            <input type="text" name="miasto" class="form-control form-control-sm" placeholder="Los Angeles" required>
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label small">Strefa UTC *</label>
+                            <input type="text" name="strefaCzasowa" class="form-control form-control-sm" placeholder="UTC-8" required>
+                        </div>
+                        <div class="col-12 mt-3">
+                            <button type="submit" class="btn btn-secondary btn-sm w-100">Zapisz lotnisko</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <!-- 2. Utwórz nową trasę -->
+        <div class="col-lg-3">
+            <div class="card shadow-sm border-0 h-100">
+                <div class="card-header bg-primary text-white fw-bold">2. + Nowa trasa</div>
+                <div class="card-body">
+                    <form th:action="@{/admin/loty/trasa/dodaj}" method="post" class="row g-2">
+                        <div class="col-12">
+                            <label class="form-label small">Lotnisko odlotu *</label>
+                            <select name="odlotId" class="form-select form-select-sm" required>
+                                <option th:each="l : ${lotniska}" th:value="${l.id}" th:text="${l.miasto + ' (' + l.kodIata + ', ' + l.strefaCzasowa + ')'}"></option>
+                            </select>
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label small">Lotnisko przylotu *</label>
+                            <select name="przylotId" class="form-select form-select-sm" required>
+                                <option th:each="l : ${lotniska}" th:value="${l.id}" th:text="${l.miasto + ' (' + l.kodIata + ', ' + l.strefaCzasowa + ')'}"></option>
+                            </select>
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label small">Dystans (km) *</label>
+                            <input type="number" min="50" name="dystansKm" class="form-control form-control-sm" placeholder="9650" required>
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label small">Czas (min) *</label>
+                            <input type="number" min="20" name="czasLotuMin" class="form-control form-control-sm" placeholder="720" required>
+                        </div>
+                        <div class="col-12 mt-3">
+                            <button type="submit" class="btn btn-primary btn-sm w-100">Utwórz trasę</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <!-- 3. Zaplanuj nowy lot (kalkulator przylotu + walidacja zasięgu + cykliczność) -->
+        <div class="col-lg-6">
+            <div class="card shadow-sm border-0 h-100">
+                <div class="card-header bg-success text-white fw-bold">3. + Zaplanuj lot (kalkulator czasu i stref + seria cykliczna)</div>
+                <div class="card-body">
+                    <form th:action="@{/admin/loty/dodaj}" method="post" class="row g-2">
+                        <div class="col-md-4">
+                            <label class="form-label small">Numer lotu *</label>
+                            <input type="text" name="numerLotu" class="form-control form-control-sm text-uppercase" placeholder="np. LO021" required>
+                        </div>
+                        <div class="col-md-5">
+                            <label class="form-label small">Trasa *</label>
+                            <select id="trasaSelect" name="trasaId" class="form-select form-select-sm" onchange="przeliczLot()" required>
+                                <option th:each="t : ${trasy}"
+                                        th:value="${t.id}"
+                                        th:data-dystans="${t.dystansKm}"
+                                        th:data-utc-odlot="${t.lotniskoOdlotu.strefaCzasowa}"
+                                        th:data-utc-przylot="${t.lotniskoPrzylotu.strefaCzasowa}"
+                                        th:text="${t.kodTrasy + ' (' + t.dystansKm + ' km, ' + t.lotniskoOdlotu.strefaCzasowa + '→' + t.lotniskoPrzylotu.strefaCzasowa + ')'}">
+                                </option>
+                            </select>
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label small">Bramka</label>
+                            <input type="text" name="bramka" class="form-control form-control-sm text-uppercase" placeholder="G14">
+                        </div>
+
+                        <div class="col-md-12">
+                            <label class="form-label small">Samolot *</label>
+                            <select id="samolotSelect" name="samolotId" class="form-select form-select-sm" onchange="przeliczLot()" required>
+                                <option th:each="s : ${samoloty}"
+                                        th:value="${s.id}"
+                                        th:data-zasieg="${s.typSamolotu.zasiegKm}"
+                                        th:data-predkosc="${s.typSamolotu.predkoscPrzelotowa}"
+                                        th:text="${s.numerRejestracyjny + ' — ' + s.typSamolotu.producent + ' ' + s.typSamolotu.model + ' (zasięg: ' + s.typSamolotu.zasiegKm + ' km, V=' + s.typSamolotu.predkoscPrzelotowa + ' km/h)'}">
+                                </option>
+                            </select>
+                            <div id="zasiegAlert" class="text-danger small fw-bold mt-1 d-none">
+                                ⚠️ Wybrany samolot ma za mały zasięg na tę trasę!
+                            </div>
+                        </div>
+
+                        <div class="col-md-6">
+                            <label class="form-label small">Planowany odlot (czas lokalny) *</label>
+                            <input type="datetime-local" id="odlotInput" name="planowanyOdlot" class="form-control form-control-sm" onchange="przeliczLot()" required>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small">Wyliczony przylot (czas lokalny docelowy) *</label>
+                            <input type="datetime-local" id="przylotInput" name="planowanyPrzylot" class="form-control form-control-sm bg-light" required>
+                        </div>
+
+                        <!-- Opcja cyklicznego dodawania lotów -->
+                        <div class="col-12 mt-2 pt-2 border-top">
+                            <div class="form-check form-switch">
+                                <input class="form-check-input" type="checkbox" id="cyklicznyCheck" name="cykliczny" value="true" onchange="document.getElementById('dniBox').classList.toggle('d-none', !this.checked)">
+                                <label class="form-check-label small fw-semibold" for="cyklicznyCheck">
+                                    Powtarzaj cyklicznie w wybrane dni tygodnia przez najbliższy miesiąc (4 tygodnie)
+                                </label>
+                            </div>
+                            <div id="dniBox" class="d-none mt-2 p-2 bg-light rounded border small">
+                                <div class="d-flex flex-wrap gap-3">
+                                    <label><input type="checkbox" name="dniTygodnia" value="1"> Pon</label>
+                                    <label><input type="checkbox" name="dniTygodnia" value="2"> Wt</label>
+                                    <label><input type="checkbox" name="dniTygodnia" value="3"> Śr</label>
+                                    <label><input type="checkbox" name="dniTygodnia" value="4"> Czw</label>
+                                    <label><input type="checkbox" name="dniTygodnia" value="5"> Pt</label>
+                                    <label><input type="checkbox" name="dniTygodnia" value="6"> Sob</label>
+                                    <label><input type="checkbox" name="dniTygodnia" value="7"> Ndz</label>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="col-12">
+                            <label class="form-label small">Przypisz załogę (przytrzymaj Ctrl)</label>
+                            <select name="zalogaIds" class="form-select form-select-sm" multiple size="2">
+                                <option th:each="p : ${pracownicy}"
+                                        th:value="${p.id}"
+                                        th:text="${p.imie + ' ' + p.nazwisko + ' (' + p.aktualneStanowisko + ')' + (p.nrLicencjiLotniczej != null ? ' [' + p.nrLicencjiLotniczej + ']' : '')}">
+                                </option>
+                            </select>
+                        </div>
+
+                        <div class="col-12 mt-2">
+                            <button type="submit" id="submitLotBtn" class="btn btn-success btn-sm w-100 fw-semibold">Dodaj lot(y) do rozkładu</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Pasek filtrowania rozkładu lotów -->
+    <div class="card shadow-sm border-0 mb-3">
+        <div class="card-body py-2 bg-white rounded">
+            <form th:action="@{/admin/loty}" method="get" class="row g-2 align-items-end">
+                <div class="col-md-2">
+                    <label class="form-label small mb-1">Dzień odlotu</label>
+                    <input type="date" name="dataFilter" class="form-control form-control-sm" th:value="${dataFilter}">
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label small mb-1">Nr lotu</label>
+                    <input type="text" name="nrLotuFilter" class="form-control form-control-sm" placeholder="np. LO281" th:value="${nrLotuFilter}">
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label small mb-1">Rejestracja samolotu</label>
+                    <input type="text" name="samolotFilter" class="form-control form-control-sm" placeholder="np. SP-LVA" th:value="${samolotFilter}">
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label small mb-1">Lotnisko (odlotu lub przylotu)</label>
+                    <select name="lotniskoFilter" class="form-select form-select-sm">
+                        <option value="">-- Wszystkie lotniska --</option>
+                        <option th:each="l : ${lotniska}" th:value="${l.id}" th:selected="${lotniskoFilter != null && lotniskoFilter == l.id}" th:text="${l.miasto + ' (' + l.kodIata + ')'}"></option>
+                    </select>
+                </div>
+                <div class="col-md-3 d-flex gap-2">
+                    <button type="submit" class="btn btn-primary btn-sm flex-grow-1">Filtruj rozkład</button>
+                    <a th:href="@{/admin/loty}" class="btn btn-outline-secondary btn-sm">Reset</a>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Tabela rozkładu lotów -->
+    <div class="card shadow-sm border-0">
+        <div class="card-header bg-dark text-white d-flex justify-content-between align-items-center">
+            <span class="fw-bold">Rozkład lotów i obsady załogowe</span>
+            <span class="badge bg-light text-dark" th:text="'Wyświetlono: ' + ${#lists.size(loty)}">0</span>
+        </div>
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-light">
+                <tr>
+                    <th>Nr lotu</th>
+                    <th>Trasa i godziny lokalne</th>
+                    <th>Samolot</th>
+                    <th>Bramka</th>
+                    <th>Status</th>
+                    <th>Przypisana załoga</th>
+                    <th class="text-end">Akcje</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:if="${#lists.isEmpty(loty)}">
+                    <td colspan="7" class="text-center text-muted py-4">Brak lotów spełniających wybrane kryteria filtrowania.</td>
+                </tr>
+                <tr th:each="lot : ${loty}">
+                    <form th:action="@{/admin/loty/edytuj/{id}(id=${lot.id})}" method="post">
+                        <td class="fw-bold text-primary" th:text="${lot.numerLotu}">LO281</td>
+                        <td>
+                            <div class="fw-semibold" th:text="${lot.trasa.kodTrasy}">WAW-LHR</div>
+                            <small class="text-muted" th:text="${#temporals.format(lot.planowanyOdlot, 'yyyy-MM-dd HH:mm') + ' → ' + #temporals.format(lot.planowanyPrzylot, 'HH:mm')}"></small>
+                        </td>
+                        <td>
+                            <select name="samolotId" class="form-select form-select-sm">
+                                <option th:each="s : ${samoloty}"
+                                        th:value="${s.id}"
+                                        th:selected="${s.id == lot.samolot.id}"
+                                        th:text="${s.numerRejestracyjny + ' - ' + s.typSamolotu.model}">
+                                </option>
+                            </select>
+                        </td>
+                        <td>
+                            <input type="text" name="bramka" class="form-control form-control-sm text-uppercase" style="width: 68px;" th:value="${lot.bramka}">
+                        </td>
+                        <td>
+                            <select name="statusLotu" class="form-select form-select-sm" style="width: 135px;">
+                                <option value="P" th:selected="${lot.statusLotu == 'P'}">Planowany (P)</option>
+                                <option value="S" th:selected="${lot.statusLotu == 'S'}">W trakcie (S)</option>
+                                <option value="L" th:selected="${lot.statusLotu == 'L'}">Wylądował (L)</option>
+                                <option value="O" th:selected="${lot.statusLotu == 'O'}">Opóźniony (O)</option>
+                            </select>
+                        </td>
+                        <td>
+                            <select name="zalogaIds" class="form-select form-select-sm" multiple size="2" style="min-width: 210px;">
+                                <option th:each="p : ${pracownicy}"
+                                        th:value="${p.id}"
+                                        th:selected="${#lists.contains(lot.zaloga, p)}"
+                                        th:text="${p.imie + ' ' + p.nazwisko + ' (' + p.aktualneStanowisko + ')'}">
+                                </option>
+                            </select>
+                        </td>
+                        <td class="text-end text-nowrap">
+                            <button type="submit" class="btn btn-primary btn-sm">Zapisz</button>
+                    </form>
+                    <form th:action="@{/admin/loty/usun/{id}(id=${lot.id})}" method="post" class="d-inline"
+                          onsubmit="return confirm('Usunąć ten lot z rozkładu?');">
+                        <button type="submit" class="btn btn-outline-danger btn-sm">Usuń</button>
+                    </form>
+                    </td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<script>
+    function parseUtcOffset(utcStr) {
+        if (!utcStr) return 0;
+        const num = parseInt(utcStr.toUpperCase().replace('UTC', '').replace('GMT', '').trim(), 10);
+        return isNaN(num) ? 0 : num;
+    }
+
+    function przeliczLot() {
+        const trasaOpt = document.getElementById('trasaSelect').selectedOptions[0];
+        const samolotOpt = document.getElementById('samolotSelect').selectedOptions[0];
+        const odlotVal = document.getElementById('odlotInput').value;
+        const alertBox = document.getElementById('zasiegAlert');
+        const submitBtn = document.getElementById('submitLotBtn');
+
+        if (!trasaOpt || !samolotOpt) return;
+
+        const dystans = parseInt(trasaOpt.getAttribute('data-dystans'), 10);
+        const zasieg = parseInt(samolotOpt.getAttribute('data-zasieg'), 10);
+        const predkosc = parseInt(samolotOpt.getAttribute('data-predkosc'), 10) || 820;
+
+        // 1. Dynamiczna blokada zasięgu na froncie + na backendzie
+        if (dystans > zasieg) {
+            alertBox.classList.remove('d-none');
+            alertBox.textContent = `⚠️ Zasięg samolotu (${zasieg} km) jest mniejszy niż długość trasy (${dystans} km)!`;
+            submitBtn.disabled = true;
+        } else {
+            alertBox.classList.add('d-none');
+            submitBtn.disabled = false;
+        }
+
+        // 2. Dynamiczne wyliczanie godziny przylotu z uwzględnieniem prędkości przelotowej i różnicy stref UTC
+        if (odlotVal) {
+            const minutyLotu = Math.round((dystans / predkosc) * 60) + 25;
+            const utcOdlot = parseUtcOffset(trasaOpt.getAttribute('data-utc-odlot'));
+            const utcPrzylot = parseUtcOffset(trasaOpt.getAttribute('data-utc-przylot'));
+            const roznicaStrefMin = (utcPrzylot - utcOdlot) * 60;
+
+            const startDate = new Date(odlotVal);
+            const endDate = new Date(startDate.getTime() + (minutyLotu + roznicaStrefMin) * 60000);
+
+            const pad = n => String(n).padStart(2, '0');
+            const formatted = `${endDate.getFullYear()}-${pad(endDate.getMonth() + 1)}-${pad(endDate.getDate())}T${pad(endDate.getHours())}:${pad(endDate.getMinutes())}`;
+            document.getElementById('przylotInput').value = formatted;
+        }
+    }
+
+    window.addEventListener('DOMContentLoaded', przeliczLot);
+</script>
+<script th:src="@{/webjars/bootstrap/5.3.3/js/bootstrap.bundle.min.js}"></script>
+</body>
+</html>

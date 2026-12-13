@@ -30,6 +30,9 @@ public class Pasazer {
     @Column(name = "Nr_telefonu")
     private String nrTelefonu;
 
+    @Column(name = "Haslo")
+    private String haslo;
+
     @ManyToOne(cascade = CascadeType.ALL)
     @JoinColumn(name = "ID_adresu")
     private Adres adres;
@@ -50,4 +53,6 @@ public class Pasazer {
     public void setNrTelefonu(String nrTelefonu) { this.nrTelefonu = nrTelefonu; }
     public Adres getAdres() { return adres; }
     public void setAdres(Adres adres) { this.adres = adres; }
+    public String getHaslo() { return haslo; }
+    public void setHaslo(String haslo) { this.haslo = haslo; }
 }

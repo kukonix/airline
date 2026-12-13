@@ -4,108 +4,104 @@
     <meta charset="UTF-8">
     <title>Panel Administratora - BADA Airlines</title>
     <link rel="stylesheet" th:href="@{/webjars/bootstrap/5.3.3/css/bootstrap.min.css}">
+    <style>
+        .admin-tile { transition: transform 0.15s ease, box-shadow 0.15s ease; }
+        .admin-tile:hover { transform: translateY(-4px); box-shadow: 0 .5rem 1rem rgba(0,0,0,.12)!important; }
+    </style>
 </head>
 <body class="bg-light">
 <div th:replace="~{fragments/navbar :: navbar}"></div>
 
 <div class="container pb-5">
-    <div class="p-4 mb-4 bg-white rounded-3 shadow-sm border border-primary">
-        <h1 class="display-6 fw-bold text-primary">Panel Administratora</h1>
+    <div class="p-4 mb-4 bg-white rounded-3 shadow-sm border-start border-4 border-primary">
+        <span class="badge bg-danger mb-2">Perspektywa szeroka (ROLE_ADMIN)</span>
+        <h1 class="h3 fw-bold text-primary mb-1">Centrum Zarządzania Linią Lotniczą BADA Airlines</h1>
+        <p class="text-muted mb-0">Wybierz obszar operacyjny, którym chcesz zarządzać.</p>
     </div>
 
-    <!-- Sekcja 1: Siatka lotów z bazy danych -->
-    <div class="card shadow-sm mb-4">
-        <div class="card-header bg-primary text-white d-flex justify-content-between align-items-center">
-            <span class="fw-bold">Aktualna siatka lotów (dane z bazy H2)</span>
-            <span class="badge bg-light text-primary" th:text="'Liczba lotów: ' + ${#lists.size(loty)}">Liczba lotów: 0</span>
-        </div>
-        <div class="card-body p-0">
-            <div class="table-responsive">
-                <table class="table table-hover align-middle mb-0">
-                    <thead class="table-light">
-                    <tr>
-                        <th>Nr lotu</th>
-                        <th>Trasa</th>
-                        <th>Planowany odlot</th>
-                        <th>Planowany przylot</th>
-                        <th>Samolot</th>
-                        <th>Bramka</th>
-                        <th>Status</th>
-                    </tr>
-                    </thead>
-                    <tbody>
-                    <tr th:if="${#lists.isEmpty(loty)}">
-                        <td colspan="7" class="text-center text-muted py-4">Brak zaplanowanych lotów w bazie danych.</td>
-                    </tr>
-                    <tr th:each="lot : ${loty}">
-                        <td class="fw-bold text-primary" th:text="${lot.numerLotu}">LO281</td>
-                        <td>
-                            <span class="fw-semibold" th:text="${lot.trasa.lotniskoOdlotu.kodIata + ' → ' + lot.trasa.lotniskoPrzylotu.kodIata}">WAW → LHR</span>
-                            <br>
-                            <small class="text-muted" th:text="${lot.trasa.lotniskoOdlotu.miasto + ' – ' + lot.trasa.lotniskoPrzylotu.miasto}">Warszawa – Londyn</small>
-                        </td>
-                        <td th:text="${#temporals.format(lot.planowanyOdlot, 'yyyy-MM-dd HH:mm')}">2026-11-20 07:30</td>
-                        <td th:text="${#temporals.format(lot.planowanyPrzylot, 'yyyy-MM-dd HH:mm')}">2026-11-20 10:15</td>
-                        <td>
-                            <span th:text="${lot.samolot.typSamolotu.producent + ' ' + lot.samolot.typSamolotu.model}">Boeing 737 MAX 8</span>
-                            <span class="badge bg-secondary ms-1" th:text="${lot.samolot.numerRejestracyjny}">SP-LVA</span>
-                        </td>
-                        <td th:text="${lot.bramka != null ? lot.bramka : '—'}">G12</td>
-                        <td>
-                            <span class="badge"
-                                  th:classappend="${lot.statusLotu == 'L' ? 'bg-success' : (lot.statusLotu == 'P' ? 'bg-primary' : (lot.statusLotu == 'O' ? 'bg-warning text-dark' : 'bg-info text-dark'))}"
-                                  th:text="${lot.statusLotu == 'L' ? 'Wylądował (L)' : (lot.statusLotu == 'P' ? 'Planowany (P)' : (lot.statusLotu == 'S' ? 'W trakcie (S)' : lot.statusLotu))}">
-                                Status
-                            </span>
-                        </td>
-                    </tr>
-                    </tbody>
-                </table>
+    <div class="row g-4">
+        <!-- Kafelek 1: Flota Samolotów -->
+        <div class="col-md-6 col-lg-3">
+            <div class="card h-100 border-0 shadow-sm admin-tile">
+                <div class="card-body d-flex flex-column">
+                    <div class="d-flex justify-content-between align-items-center mb-3">
+                        <span class="fs-2">🛩️</span>
+                        <span class="badge bg-primary rounded-pill" th:text="${liczbaSamolotow} + ' maszyn'">3 maszyny</span>
+                    </div>
+                    <h5 class="card-title fw-bold">Flota i Przeglądy</h5>
+                    <p class="card-text text-muted small flex-grow-1">
+                        Dodawanie nowych samolotów, usuwanie maszyn, zmiana statusu oraz kierowanie na przeglądy techniczne.
+                    </p>
+                    <a th:href="@{/admin/flota}" class="btn btn-primary w-100 mt-2">Otwórz moduł floty</a>
+                </div>
             </div>
         </div>
-    </div>
 
-    <!-- Sekcja 2: Podgląd wszystkich biletów pasażerów -->
-    <div class="card shadow-sm">
-        <div class="card-header bg-dark text-white d-flex justify-content-between align-items-center">
-            <span class="fw-bold">Wszystkie rezerwacje i bilety w systemie</span>
-            <span class="badge bg-light text-dark" th:text="'Liczba biletów: ' + ${#lists.size(bilety)}">Liczba biletów: 0</span>
+        <!-- Kafelek 2: Loty, Trasy i Lotniska -->
+        <div class="col-md-6 col-lg-3">
+            <div class="card h-100 border-0 shadow-sm admin-tile">
+                <div class="card-body d-flex flex-column">
+                    <div class="d-flex justify-content-between align-items-center mb-3">
+                        <span class="fs-2">🛫</span>
+                        <span class="badge bg-success rounded-pill" th:text="${liczbaLotow} + ' lotów'">3 loty</span>
+                    </div>
+                    <h5 class="card-title fw-bold">Loty, Trasy i Załogi</h5>
+                    <p class="card-text text-muted small flex-grow-1">
+                        Dodawanie lotnisk docelowych, tworzenie tras, planowanie lotów oraz przypisywanie samolotów i załóg.
+                    </p>
+                    <a th:href="@{/admin/loty}" class="btn btn-success w-100 mt-2">Zarządzaj siatką lotów</a>
+                </div>
+            </div>
         </div>
-        <div class="card-body p-0">
-            <div class="table-responsive">
-                <table class="table table-hover align-middle mb-0">
-                    <thead class="table-light">
-                    <tr>
-                        <th>ID</th>
-                        <th>Pasażer</th>
-                        <th>Nr lotu</th>
-                        <th>Trasa</th>
-                        <th>Miejsce</th>
-                        <th>Klasa</th>
-                        <th>Cena</th>
-                        <th>Data zakupu</th>
-                    </tr>
-                    </thead>
-                    <tbody>
-                    <tr th:if="${#lists.isEmpty(bilety)}">
-                        <td colspan="8" class="text-center text-muted py-4">Brak zarejestrowanych biletów w bazie.</td>
-                    </tr>
-                    <tr th:each="b : ${bilety}">
-                        <td th:text="${b.id}">1</td>
-                        <td>
-                            <span class="fw-semibold" th:text="${b.pasazer.imie + ' ' + b.pasazer.nazwisko}">Jan Kowalski</span>
-                            <br>
-                            <small class="text-muted" th:text="${b.pasazer.email}">jan.kowalski@example.com</small>
-                        </td>
-                        <td class="fw-bold" th:text="${b.lot.numerLotu}">LO281</td>
-                        <td th:text="${b.lot.trasa.lotniskoOdlotu.kodIata + ' → ' + b.lot.trasa.lotniskoPrzylotu.kodIata}">WAW → LHR</td>
-                        <td><span class="badge bg-secondary" th:text="${b.nrMiejsca}">12A</span></td>
-                        <td th:text="${b.klasaPodrozy.nazwa}">Economy</td>
-                        <td class="fw-semibold" th:text="${#numbers.formatDecimal(b.cena, 1, 2) + ' PLN'}">650.00 PLN</td>
-                        <td th:text="${b.dataZakupu}">2026-10-15</td>
-                    </tr>
-                    </tbody>
-                </table>
+
+        <!-- Kafelek 3: Klienci i Bilety -->
+        <div class="col-md-6 col-lg-3">
+            <div class="card h-100 border-0 shadow-sm admin-tile">
+                <div class="card-body d-flex flex-column">
+                    <div class="d-flex justify-content-between align-items-center mb-3">
+                        <span class="fs-2">🎫</span>
+                        <span class="badge bg-dark rounded-pill" th:text="${liczbaBiletow} + ' biletów'">4 bilety</span>
+                    </div>
+                    <h5 class="card-title fw-bold">Klienci i Rezerwacje</h5>
+                    <p class="card-text text-muted small flex-grow-1">
+                        Baza pasażerów (<span th:text="${liczbaPasazerow}">3</span>), podgląd wykupionych biletów oraz modyfikacja rezerwacji klienta.
+                    </p>
+                    <a th:href="@{/admin/klienci}" class="btn btn-dark w-100 mt-2">Otwórz bazę klientów</a>
+                </div>
+            </div>
+        </div>
+
+        <!-- Kafelek 4: Taryfy i Cennik -->
+        <div class="col-md-6 col-lg-3">
+            <div class="card h-100 border-0 shadow-sm admin-tile">
+                <div class="card-body d-flex flex-column">
+                    <div class="d-flex justify-content-between align-items-center mb-3">
+                        <span class="fs-2">💳</span>
+                        <span class="badge bg-warning text-dark rounded-pill">Cennik</span>
+                    </div>
+                    <h5 class="card-title fw-bold">Taryfy i Klasy Podróży</h5>
+                    <p class="card-text text-muted small flex-grow-1">
+                        Ustalanie stawek za kilometr, opłaty bazowej, mnożnika klasy Business oraz limitów bagażowych.
+                    </p>
+                    <a th:href="@{/admin/taryfy}" class="btn btn-warning text-dark fw-semibold w-100 mt-2">Ustawienia taryf</a>
+                </div>
+            </div>
+        </div>
+
+        <!-- Kafelek 5: Załoga i kadry -->
+        <div class ="col-md-6 col-lg-3">
+            <div class="card h-100 border-0 shadow-sm admin-tile">
+                <div class="card-body d-flex flex-column">
+                    <div class="d-flex justify-content-between align-items-center mb-3">
+                        <span class="fs-2"></span>
+                        <span class = "card-text text-muted small flex-grow-1"></span>
+                    </div>
+                    <h5 class="card-title fw-bold"Załoga i Kadry></h5>
+                    <p class="card-text text-muted small flex-grow-1">
+                        Zarządzanie pracownikami.
+                    </p>
+                    <a th:href="@{/admin/zaloga}" class="btn btn-warning text-dark fw-semibold w-100 mt-2">Zarządzanie załogami</a>
+                </div>
             </div>
         </div>
     </div>

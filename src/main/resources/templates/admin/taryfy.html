@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title>Taryfy i Cennik - Admin BADA Airlines</title>
+    <link rel="stylesheet" th:href="@{/webjars/bootstrap/5.3.3/css/bootstrap.min.css}">
+</head>
+<body class="bg-light">
+<div th:replace="~{fragments/navbar :: navbar}"></div>
+
+<div class="container pb-5">
+    <a th:href="@{/admin/panel}" class="btn btn-outline-secondary btn-sm mb-2">← Powrót do pulpitu Admina</a>
+    <h2 class="h4 fw-bold text-primary mb-4">Zarządzanie Taryfami i Klasami Podróży</h2>
+
+    <div th:if="${success}" class="alert alert-success" th:text="${success}"></div>
+
+    <div class="row g-4">
+        <div class="col-lg-5">
+            <div class="card shadow-sm border-0">
+                <div class="card-header bg-primary text-white fw-bold">Algorytm wyceny biletów</div>
+                <div class="card-body">
+                    <form th:action="@{/admin/taryfy/cennik}" method="post" class="row g-3">
+                        <div class="col-12">
+                            <label class="form-label">Opłata bazowa startowa (PLN)</label>
+                            <input type="number" step="10" name="stawkaBazowa" class="form-control" th:value="${stawkaBazowa}" required>
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label">Stawka za każdy 1 km trasy (PLN/km)</label>
+                            <input type="number" step="0.05" name="stawkaZaKm" class="form-control" th:value="${stawkaZaKm}" required>
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label">Mnożnik ceny dla klasy Business (np. 2.2)</label>
+                            <input type="number" step="0.1" name="mnoznikBusiness" class="form-control" th:value="${mnoznikBusiness}" required>
+                        </div>
+                        <div class="col-12">
+                            <button type="submit" class="btn btn-primary w-100">Zapisz nowy cennik</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-7">
+            <div class="card shadow-sm border-0">
+                <div class="card-header bg-dark text-white fw-bold">Klasy podróży w bazie (Klasy_Podrozy)</div>
+                <div class="table-responsive">
+                    <table class="table align-middle mb-0">
+                        <thead class="table-light">
+                        <tr>
+                            <th>Klasa</th>
+                            <th>Limit bagażu (kg)</th>
+                            <th>Posiłek w cenie</th>
+                            <th></th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        <tr th:each="k : ${klasy}">
+                            <form th:action="@{/admin/taryfy/klasa/{id}(id=${k.id})}" method="post">
+                                <td class="fw-bold" th:text="${k.nazwa}">Economy</td>
+                                <td><input type="number" name="bagazKg" class="form-control form-control-sm" style="width: 90px;" th:value="${k.maksymalnyBagazKg}"></td>
+                                <td>
+                                    <select name="posilek" class="form-select form-select-sm" style="width: 110px;">
+                                        <option value="T" th:selected="${k.czyPosilekWCenie == 'T'}">Tak (T)</option>
+                                        <option value="N" th:selected="${k.czyPosilekWCenie == 'N'}">Nie (N)</option>
+                                    </select>
+                                </td>
+                                <td class="text-end"><button type="submit" class="btn btn-success btn-sm">Aktualizuj</button></td>
+                            </form>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script th:src="@{/webjars/bootstrap/5.3.3/js/bootstrap.bundle.min.js}"></script>
+</body>
+</html>

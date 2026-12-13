@@ -1,0 +1,553 @@
+package pl.pw.bada.airline.controller;
+
+import org.springframework.stereotype.Controller;
+import org.springframework.ui.Model;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
+import pl.pw.bada.airline.model.*;
+import pl.pw.bada.airline.repository.*;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.List;
+
+@Controller
+@RequestMapping("/admin")
+public class AdminController {
+
+    public static double STAWKA_BAZOWA_PLN = 350.0;
+    public static double STAWKA_ZA_KM_PLN = 0.30;
+    public static double MNOZNIK_BUSINESS = 2.2;
+
+    private final SamolotRepository samolotRepository;
+    private final TypSamolotuRepository typSamolotuRepository;
+    private final TypPrzegladuRepository typPrzegladuRepository;
+    private final PrzegladTechnicznyRepository przegladRepository;
+    private final LotRepository lotRepository;
+    private final LotniskoRepository lotniskoRepository;
+    private final TrasaRepository trasaRepository;
+    private final PracownikRepository pracownikRepository;
+    private final BiletRepository biletRepository;
+    private final PasazerRepository pasazerRepository;
+    private final KlasaPodrozyRepository klasaPodrozyRepository;
+    private final ZatrudnienieRepository zatrudnienieRepository;
+    private final KonfiguracjaMiejscRepository konfiguracjaMiejscRepository;
+    private final StanowiskoRepository stanowiskoRepository;
+
+    public AdminController(SamolotRepository samolotRepository,
+                           TypSamolotuRepository typSamolotuRepository,
+                           TypPrzegladuRepository typPrzegladuRepository,
+                           PrzegladTechnicznyRepository przegladRepository,
+                           LotRepository lotRepository,
+                           LotniskoRepository lotniskoRepository,
+                           TrasaRepository trasaRepository,
+                           PracownikRepository pracownikRepository,
+                           BiletRepository biletRepository,
+                           PasazerRepository pasazerRepository,
+                           KlasaPodrozyRepository klasaPodrozyRepository,
+                           ZatrudnienieRepository zatrudnienieRepository,
+                           KonfiguracjaMiejscRepository konfiguracjaMiejscRepository,
+                           StanowiskoRepository stanowiskoRepository) {
+        this.samolotRepository = samolotRepository;
+        this.typSamolotuRepository = typSamolotuRepository;
+        this.typPrzegladuRepository = typPrzegladuRepository;
+        this.przegladRepository = przegladRepository;
+        this.lotRepository = lotRepository;
+        this.lotniskoRepository = lotniskoRepository;
+        this.trasaRepository = trasaRepository;
+        this.pracownikRepository = pracownikRepository;
+        this.biletRepository = biletRepository;
+        this.pasazerRepository = pasazerRepository;
+        this.klasaPodrozyRepository = klasaPodrozyRepository;
+        this.zatrudnienieRepository = zatrudnienieRepository;
+        this.konfiguracjaMiejscRepository = konfiguracjaMiejscRepository;
+        this.stanowiskoRepository = stanowiskoRepository;
+    }
+
+    // 1. PULPIT GŁÓWNY Z KAFELKAMI
+    @GetMapping("/panel")
+    public String dashboard(Model model) {
+        model.addAttribute("liczbaSamolotow", samolotRepository.count());
+        model.addAttribute("liczbaLotow", lotRepository.count());
+        model.addAttribute("liczbaPasazerow", pasazerRepository.count());
+        model.addAttribute("liczbaBiletow", biletRepository.count());
+        model.addAttribute("liczbaPracownikow", pracownikRepository.count());
+        return "admin/panel";
+    }
+
+    // 2. MODUŁ FLOTY SAMOLOTÓW
+    @GetMapping("/flota")
+    public String flota(Model model) {
+        model.addAttribute("samoloty", samolotRepository.findAll());
+        model.addAttribute("typySamolotow", typSamolotuRepository.findAll());
+        model.addAttribute("typyPrzegladow", typPrzegladuRepository.findAll());
+        model.addAttribute("przeglady", przegladRepository.findAll());
+        return "admin/flota";
+    }
+
+    @PostMapping("/flota/dodaj")
+    public String dodajSamolot(@RequestParam String numerRejestracyjny,
+                               @RequestParam String numerSeryjny,
+                               @RequestParam String dataProdukcji,
+                               @RequestParam String dataZakupu,
+                               @RequestParam Double wylataneGodziny,
+                               @RequestParam Integer typId,
+                               RedirectAttributes ra) {
+        try {
+            Samolot s = new Samolot();
+            s.setNumerRejestracyjny(numerRejestracyjny.toUpperCase().trim());
+            s.setNumerSeryjny(numerSeryjny.toUpperCase().trim());
+            s.setDataProdukcji(LocalDate.parse(dataProdukcji));
+            s.setDataZakupu(LocalDate.parse(dataZakupu));
+            s.setWylataneGodziny(wylataneGodziny);
+            s.setStatusTechniczny("A");
+            s.setTypSamolotu(typSamolotuRepository.findById(typId).orElseThrow());
+            samolotRepository.save(s);
+            ra.addFlashAttribute("success", "Dodano nowy samolot " + s.getNumerRejestracyjny() + " do floty.");
+        } catch (Exception e) {
+            ra.addFlashAttribute("error", "Błąd dodawania samolotu (sprawdź unikalność rejestracji/numeru seryjnego i daty).");
+        }
+        return "redirect:/admin/flota";
+    }
+
+    @PostMapping("/flota/przeglad")
+    public String wyslijNaPrzeglad(@RequestParam Integer samolotId,
+                                   @RequestParam Integer typPrzegladuId,
+                                   @RequestParam BigDecimal koszt,
+                                   @RequestParam(required = false) String opisUsterek,
+                                   RedirectAttributes ra) {
+        Samolot s = samolotRepository.findById(samolotId).orElseThrow();
+        TypPrzegladu tp = typPrzegladuRepository.findById(typPrzegladuId).orElseThrow();
+
+        s.setStatusTechniczny("S");
+        samolotRepository.save(s);
+
+        PrzegladTechniczny p = new PrzegladTechniczny();
+        p.setSamolot(s);
+        p.setTypPrzegladu(tp);
+        p.setDataRozpoczecia(LocalDate.now());
+        p.setKoszt(koszt);
+        p.setWynikInspekcji("W trakcie");
+        p.setOpisUsterek(opisUsterek);
+        przegladRepository.save(p);
+
+        ra.addFlashAttribute("success", "Samolot " + s.getNumerRejestracyjny() + " został skierowany na " + tp.getNazwa() + ".");
+        return "redirect:/admin/flota";
+    }
+
+    @PostMapping("/flota/status/{id}")
+    public String zmienStatusSamolotu(@PathVariable Integer id, @RequestParam String status, RedirectAttributes ra) {
+        Samolot s = samolotRepository.findById(id).orElseThrow();
+        s.setStatusTechniczny(status);
+        samolotRepository.save(s);
+        ra.addFlashAttribute("success", "Zmieniono status techniczny samolotu " + s.getNumerRejestracyjny() + " na: " + status);
+        return "redirect:/admin/flota";
+    }
+
+    @PostMapping("/flota/usun/{id}")
+    public String usunSamolot(@PathVariable Integer id, RedirectAttributes ra) {
+        try {
+            samolotRepository.deleteById(id);
+            ra.addFlashAttribute("success", "Samolot został usunięty z floty.");
+        } catch (Exception e) {
+            ra.addFlashAttribute("error", "Nie można usunąć samolotu, ponieważ jest przypisany do istniejących lotów lub przeglądów.");
+        }
+        return "redirect:/admin/flota";
+    }
+
+    // 3. MODUŁ LOTÓW, TRAS, LOTNISK I ZAŁÓG
+    @GetMapping("/loty")
+    public String loty(@RequestParam(required = false) String dataFilter,
+                       @RequestParam(required = false) String nrLotuFilter,
+                       @RequestParam(required = false) String samolotFilter,
+                       @RequestParam(required = false) Integer lotniskoFilter,
+                       Model model) {
+        LocalDate filterDate = (dataFilter != null && !dataFilter.isBlank()) ? LocalDate.parse(dataFilter) : null;
+
+        List<Lot> przefiltrowaneLoty = lotRepository.findAll().stream()
+                .filter(l -> filterDate == null || l.getPlanowanyOdlot().toLocalDate().equals(filterDate))
+                .filter(l -> nrLotuFilter == null || nrLotuFilter.isBlank()
+                        || l.getNumerLotu().toLowerCase().contains(nrLotuFilter.trim().toLowerCase()))
+                .filter(l -> samolotFilter == null || samolotFilter.isBlank()
+                        || l.getSamolot().getNumerRejestracyjny().toLowerCase().contains(samolotFilter.trim().toLowerCase()))
+                .filter(l -> lotniskoFilter == null
+                        || l.getTrasa().getLotniskoOdlotu().getId().equals(lotniskoFilter)
+                        || l.getTrasa().getLotniskoPrzylotu().getId().equals(lotniskoFilter))
+                .sorted(java.util.Comparator.comparing(Lot::getPlanowanyOdlot))
+                .toList();
+
+        model.addAttribute("loty", przefiltrowaneLoty);
+        model.addAttribute("trasy", trasaRepository.findAll());
+        model.addAttribute("lotniska", lotniskoRepository.findAll());
+        model.addAttribute("samoloty", samolotRepository.findAll());
+        model.addAttribute("pracownicy", pracownikRepository.findAll());
+
+        model.addAttribute("dataFilter", dataFilter);
+        model.addAttribute("nrLotuFilter", nrLotuFilter);
+        model.addAttribute("samolotFilter", samolotFilter);
+        model.addAttribute("lotniskoFilter", lotniskoFilter);
+        return "admin/loty";
+    }
+
+    private int parsujOffsetUtc(String strefa) {
+        if (strefa == null || strefa.isBlank()) return 0;
+        String clean = strefa.toUpperCase().replace("UTC", "").replace("GMT", "").trim();
+        if (clean.isEmpty()) return 0;
+        try {
+            return Integer.parseInt(clean.replace("+", ""));
+        } catch (NumberFormatException e) {
+            return 0;
+        }
+    }
+
+    private LocalDateTime obliczPrzylotZeStrefa(LocalDateTime odlot, Trasa trasa, TypSamolotu typSamolotu) {
+        int predkosc = (typSamolotu.getPredkoscPrzelotowa() != null && typSamolotu.getPredkoscPrzelotowa() > 0)
+                ? typSamolotu.getPredkoscPrzelotowa() : 820;
+        // Czas przelotu w minutach + 25 min na kołowanie, start i podejście do lądowania
+        long minutyLotu = Math.round((trasa.getDystansKm() / (double) predkosc) * 60.0) + 25;
+
+        int utcOdlot = parsujOffsetUtc(trasa.getLotniskoOdlotu().getStrefaCzasowa());
+        int utcPrzylot = parsujOffsetUtc(trasa.getLotniskoPrzylotu().getStrefaCzasowa());
+        int roznicaStrefGodziny = utcPrzylot - utcOdlot;
+
+        return odlot.plusMinutes(minutyLotu).plusHours(roznicaStrefGodziny);
+    }
+    @PostMapping("/loty/lotnisko/dodaj")
+    public String dodajLotnisko(@RequestParam String kodIata,
+                                @RequestParam String kodIcao,
+                                @RequestParam String nazwa,
+                                @RequestParam String miasto,
+                                @RequestParam String strefaCzasowa,
+                                @RequestParam(defaultValue = "N") String czyBaza,
+                                RedirectAttributes ra) {
+        try {
+            Lotnisko l = new Lotnisko();
+            l.setKodIata(kodIata.toUpperCase().trim());
+            l.setKodIcao(kodIcao.toUpperCase().trim());
+            l.setNazwa(nazwa.trim());
+            l.setMiasto(miasto.trim());
+            l.setStrefaCzasowa(strefaCzasowa.trim());
+            l.setCzyBaza(czyBaza);
+            l.setIdKraju(1); // Domyślnie Polska / UE z tabeli Kraje
+            lotniskoRepository.save(l);
+            ra.addFlashAttribute("success", "Dodano nowe lotnisko: " + l.getMiasto() + " (" + l.getKodIata() + ").");
+        } catch (Exception e) {
+            ra.addFlashAttribute("error", "Błąd dodawania lotniska (sprawdź unikalność kodów IATA i ICAO).");
+        }
+        return "redirect:/admin/loty";
+    }
+
+    @PostMapping("/loty/trasa/dodaj")
+    public String dodajTrase(@RequestParam Integer odlotId,
+                             @RequestParam Integer przylotId,
+                             @RequestParam Integer dystansKm,
+                             @RequestParam Integer czasLotuMin,
+                             RedirectAttributes ra) {
+        if (odlotId.equals(przylotId)) {
+            ra.addFlashAttribute("error", "Lotnisko odlotu i przylotu nie mogą być takie same.");
+            return "redirect:/admin/loty";
+        }
+        try {
+            Lotnisko odlot = lotniskoRepository.findById(odlotId).orElseThrow();
+            Lotnisko przylot = lotniskoRepository.findById(przylotId).orElseThrow();
+
+            Trasa t = new Trasa();
+            t.setLotniskoOdlotu(odlot);
+            t.setLotniskoPrzylotu(przylot);
+            t.setKodTrasy(odlot.getKodIata() + "-" + przylot.getKodIata());
+            t.setDystansKm(dystansKm);
+            t.setStandardowyCzasLotu(czasLotuMin);
+            t.setCzyAktywna("T");
+            trasaRepository.save(t);
+            ra.addFlashAttribute("success", "Utworzono nową trasę: " + t.getKodTrasy() + ".");
+        } catch (Exception e) {
+            ra.addFlashAttribute("error", "Nie udało się utworzyć trasy (taki kod trasy może już istnieć).");
+        }
+        return "redirect:/admin/loty";
+    }
+
+    @PostMapping("/loty/dodaj")
+    public String dodajLot(@RequestParam String numerLotu,
+                           @RequestParam Integer trasaId,
+                           @RequestParam Integer samolotId,
+                           @RequestParam String planowanyOdlot,
+                           @RequestParam(required = false) String planowanyPrzylot,
+                           @RequestParam(required = false) String bramka,
+                           @RequestParam(required = false) List<Integer> zalogaIds,
+                           @RequestParam(defaultValue = "false") boolean cykliczny,
+                           @RequestParam(required = false) List<Integer> dniTygodnia,
+                           @RequestParam(defaultValue = "4") int liczbaTygodni,
+                           RedirectAttributes ra) {
+        try {
+            Trasa trasa = trasaRepository.findById(trasaId).orElseThrow();
+            Samolot samolot = samolotRepository.findById(samolotId).orElseThrow();
+            TypSamolotu typ = samolot.getTypSamolotu();
+
+            // 1. WALIDACJA ZASIĘGU SAMOLOTU (np. blokada B737 na trasie WAW-LAX)
+            if (typ.getZasiegKm() != null && trasa.getDystansKm() > typ.getZasiegKm()) {
+                ra.addFlashAttribute("error", "BLOKADA OPERACYJNA: Samolot " + typ.getProducent() + " " + typ.getModel()
+                        + " (" + samolot.getNumerRejestracyjny() + ") ma maksymalny zasięg " + typ.getZasiegKm()
+                        + " km, a wybrana trasa " + trasa.getKodTrasy() + " liczy " + trasa.getDystansKm() + " km!");
+                return "redirect:/admin/loty";
+            }
+
+            LocalDateTime startOdlot = LocalDateTime.parse(planowanyOdlot);
+            LocalDateTime wyliczonyPrzylot = (planowanyPrzylot != null && !planowanyPrzylot.isBlank())
+                    ? LocalDateTime.parse(planowanyPrzylot)
+                    : obliczPrzylotZeStrefa(startOdlot, trasa, typ);
+
+            long czasTrwaniaWKalendarzuMin = java.time.Duration.between(startOdlot, wyliczonyPrzylot).toMinutes();
+            List<Pracownik> zaloga = (zalogaIds != null && !zalogaIds.isEmpty())
+                    ? pracownikRepository.findAllById(zalogaIds) : List.of();
+
+            // 2. TWORZENIE POJEDYNCZEGO LOTU LUB SERII CYKLICZNEJ NA NAJBLIŻSZE TYGODNIE
+            List<LocalDateTime> terminyOdlotow = new java.util.ArrayList<>();
+            if (cykliczny && dniTygodnia != null && !dniTygodnia.isEmpty()) {
+                LocalDate dzienStart = startOdlot.toLocalDate();
+                LocalDate dzienKoniec = dzienStart.plusWeeks(liczbaTygodni);
+                for (LocalDate d = dzienStart; !d.isAfter(dzienKoniec); d = d.plusDays(1)) {
+                    if (dniTygodnia.contains(d.getDayOfWeek().getValue())) {
+                        terminyOdlotow.add(LocalDateTime.of(d, startOdlot.toLocalTime()));
+                    }
+                }
+            } else {
+                terminyOdlotow.add(startOdlot);
+            }
+
+            for (LocalDateTime dtOdlot : terminyOdlotow) {
+                Lot lot = new Lot();
+                lot.setNumerLotu(numerLotu.toUpperCase().trim());
+                lot.setTrasa(trasa);
+                lot.setSamolot(samolot);
+                lot.setPlanowanyOdlot(dtOdlot);
+                lot.setPlanowanyPrzylot(dtOdlot.plusMinutes(czasTrwaniaWKalendarzuMin));
+                lot.setStatusLotu("P");
+                lot.setBramka(bramka != null && !bramka.isBlank() ? bramka.toUpperCase().trim() : null);
+                lot.setZaloga(new java.util.ArrayList<>(zaloga));
+                lotRepository.save(lot);
+            }
+
+            ra.addFlashAttribute("success", "Utworzono " + terminyOdlotow.size() + " lot(ów) " + numerLotu.toUpperCase()
+                    + " na trasie " + trasa.getKodTrasy() + " (samolot: " + samolot.getNumerRejestracyjny() + ").");
+        } catch (Exception e) {
+            ra.addFlashAttribute("error", "Błąd tworzenia lotu: " + e.getMessage());
+        }
+        return "redirect:/admin/loty";
+    }
+
+    @PostMapping("/loty/edytuj/{id}")
+    public String edytujLot(@PathVariable Integer id,
+                            @RequestParam Integer samolotId,
+                            @RequestParam String statusLotu,
+                            @RequestParam(required = false) String bramka,
+                            @RequestParam(required = false) List<Integer> zalogaIds,
+                            RedirectAttributes ra) {
+        Lot lot = lotRepository.findById(id).orElseThrow();
+        lot.setSamolot(samolotRepository.findById(samolotId).orElseThrow());
+        lot.setStatusLotu(statusLotu);
+        lot.setBramka(bramka != null && !bramka.isBlank() ? bramka.toUpperCase().trim() : null);
+        lot.setZaloga(zalogaIds != null ? pracownikRepository.findAllById(zalogaIds) : List.of());
+        lotRepository.save(lot);
+
+        ra.addFlashAttribute("success", "Zaktualizowano przypisanie samolotu, status oraz załogę dla lotu " + lot.getNumerLotu() + ".");
+        return "redirect:/admin/loty";
+    }
+
+    @PostMapping("/loty/usun/{id}")
+    public String usunLot(@PathVariable Integer id, RedirectAttributes ra) {
+        try {
+            lotRepository.deleteById(id);
+            ra.addFlashAttribute("success", "Lot został usunięty z rozkładu.");
+        } catch (Exception e) {
+            ra.addFlashAttribute("error", "Nie można usunąć lotu, ponieważ pasażerowie mają już na niego wykupione bilety.");
+        }
+        return "redirect:/admin/loty";
+    }
+
+    // 4. MODUŁ KLIENTÓW I ZARZĄDZANIA REZERWACJAMI (WIDOCZNE U KLIENTA)
+    @GetMapping("/klienci")
+    public String klienci(Model model) {
+        model.addAttribute("pasazerowie", pasazerRepository.findAll());
+        model.addAttribute("bilety", biletRepository.findAll());
+        model.addAttribute("loty", lotRepository.findAll());
+        model.addAttribute("klasy", klasaPodrozyRepository.findAll());
+        return "admin/klienci";
+    }
+
+    @PostMapping("/klienci/bilet/edytuj/{id}")
+    public String edytujBiletPrzezAdmina(@PathVariable Integer id,
+                                         @RequestParam Integer lotId,
+                                         @RequestParam Integer klasaId,
+                                         @RequestParam String nrMiejsca,
+                                         @RequestParam BigDecimal cena,
+                                         RedirectAttributes ra) {
+        Bilet bilet = biletRepository.findById(id).orElseThrow();
+        String miejsceUpper = nrMiejsca.trim().toUpperCase();
+
+        // Sprawdzamy, czy docelowe miejsce nie jest już zajęte przez innego pasażera na tym samym locie
+        boolean zajetePrzezInnego = biletRepository.findByLotId(lotId).stream()
+                .anyMatch(b -> !b.getId().equals(id) && b.getNrMiejsca().equalsIgnoreCase(miejsceUpper));
+
+        if (zajetePrzezInnego) {
+            ra.addFlashAttribute("error", "Miejsce " + miejsceUpper + " jest już zajęte na wybranym locie przez innego pasażera.");
+            return "redirect:/admin/klienci";
+        }
+
+        bilet.setLot(lotRepository.findById(lotId).orElseThrow());
+        bilet.setKlasaPodrozy(klasaPodrozyRepository.findById(klasaId).orElseThrow());
+        bilet.setNrMiejsca(miejsceUpper);
+        bilet.setCena(cena);
+        biletRepository.save(bilet);
+
+        ra.addFlashAttribute("success", "Zaktualizowano rezerwację #" + id + " dla pasażera " + bilet.getPasazer().getImie() + " " + bilet.getPasazer().getNazwisko() + " (zmiany są od razu widoczne w jego panelu).");
+        return "redirect:/admin/klienci";
+    }
+
+    @PostMapping("/klienci/bilet/usun/{id}")
+    public String anulujBiletPrzezAdmina(@PathVariable Integer id, RedirectAttributes ra) {
+        biletRepository.deleteById(id);
+        ra.addFlashAttribute("success", "Rezerwacja #" + id + " została anulowana i usunięta.");
+        return "redirect:/admin/klienci";
+    }
+
+    // 5. MODUŁ TARYF I KLAS PODRÓŻY
+    @GetMapping("/taryfy")
+    public String taryfy(Model model) {
+        model.addAttribute("klasy", klasaPodrozyRepository.findAll());
+        model.addAttribute("stawkaBazowa", STAWKA_BAZOWA_PLN);
+        model.addAttribute("stawkaZaKm", STAWKA_ZA_KM_PLN);
+        model.addAttribute("mnoznikBusiness", MNOZNIK_BUSINESS);
+        return "admin/taryfy";
+    }
+
+    @PostMapping("/taryfy/cennik")
+    public String aktualizujCennik(@RequestParam double stawkaBazowa,
+                                   @RequestParam double stawkaZaKm,
+                                   @RequestParam double mnoznikBusiness,
+                                   RedirectAttributes ra) {
+        STAWKA_BAZOWA_PLN = stawkaBazowa;
+        STAWKA_ZA_KM_PLN = stawkaZaKm;
+        MNOZNIK_BUSINESS = mnoznikBusiness;
+        ra.addFlashAttribute("success", "Zaktualizowano globalne stawki taryfowe dla nowych rezerwacji.");
+        return "redirect:/admin/taryfy";
+    }
+
+    @PostMapping("/taryfy/klasa/{id}")
+    public String edytujKlase(@PathVariable Integer id,
+                              @RequestParam Integer bagazKg,
+                              @RequestParam String posilek,
+                              RedirectAttributes ra) {
+        KlasaPodrozy k = klasaPodrozyRepository.findById(id).orElseThrow();
+        k.setMaksymalnyBagazKg(bagazKg);
+        k.setCzyPosilekWCenie(posilek);
+        klasaPodrozyRepository.save(k);
+        ra.addFlashAttribute("success", "Zaktualizowano warunki klasy " + k.getNazwa() + ".");
+        return "redirect:/admin/taryfy";
+    }
+
+    @PostMapping("/flota/typ/dodaj")
+    public String dodajTypSamolotu(@RequestParam String producent,
+                                   @RequestParam String modelSamolotu,
+                                   @RequestParam Integer predkoscPrzelotowa,
+                                   @RequestParam Integer zasiegKm,
+                                   @RequestParam Integer wymaganaZaloga,
+                                   @RequestParam Integer miejscaEconomy,
+                                   @RequestParam Integer miejscaBusiness,
+                                   RedirectAttributes ra) {
+        try {
+            TypSamolotu typ = new TypSamolotu();
+            typ.setProducent(producent.trim());
+            typ.setModel(modelSamolotu.trim());
+            typ.setPredkoscPrzelotowa(predkoscPrzelotowa);
+            typ.setZasiegKm(zasiegKm);
+            typ.setWymaganaZaloga(wymaganaZaloga);
+            TypSamolotu zapisanyTyp = typSamolotuRepository.save(typ);
+
+            if (miejscaEconomy != null && miejscaEconomy > 0) {
+                KonfiguracjaMiejsc kmEco = new KonfiguracjaMiejsc();
+                kmEco.setIdTypu(zapisanyTyp.getId());
+                kmEco.setIdKlasy(1); // 1 = Economy
+                kmEco.setLiczbaMiejsc(miejscaEconomy);
+                konfiguracjaMiejscRepository.save(kmEco);
+            }
+            if (miejscaBusiness != null && miejscaBusiness > 0) {
+                KonfiguracjaMiejsc kmBus = new KonfiguracjaMiejsc();
+                kmBus.setIdTypu(zapisanyTyp.getId());
+                kmBus.setIdKlasy(2); // 2 = Business
+                kmBus.setLiczbaMiejsc(miejscaBusiness);
+                konfiguracjaMiejscRepository.save(kmBus);
+            }
+
+            ra.addFlashAttribute("success", "Dodano nowy typ samolotu: " + typ.getProducent() + " " + typ.getModel()
+                    + " (zasięg " + zasiegKm + " km, miejsc: " + (miejscaEconomy + miejscaBusiness) + ").");
+        } catch (Exception e) {
+            ra.addFlashAttribute("error", "Błąd dodawania typu samolotu: " + e.getMessage());
+        }
+        return "redirect:/admin/flota";
+    }
+
+    // --- MODUŁ ZAŁOGI I KADR (/admin/zaloga) ---
+    @GetMapping("/zaloga")
+    public String zaloga(Model model) {
+        model.addAttribute("pracownicy", pracownikRepository.findAll());
+        model.addAttribute("stanowiska", stanowiskoRepository.findAll());
+        return "admin/zaloga";
+    }
+
+    @PostMapping("/zaloga/dodaj")
+    public String dodajPracownika(@RequestParam String imie,
+                                  @RequestParam String nazwisko,
+                                  @RequestParam String pesel,
+                                  @RequestParam String dataUrodzenia,
+                                  @RequestParam(required = false) String nrLicencji,
+                                  @RequestParam Integer stanowiskoId,
+                                  @RequestParam String miasto,
+                                  @RequestParam String ulica,
+                                  @RequestParam String numerDomu,
+                                  RedirectAttributes ra) {
+        try {
+            Adres adres = new Adres();
+            adres.setMiasto(miasto.trim());
+            adres.setUlica(ulica.trim());
+            adres.setNumerDomu(numerDomu.trim());
+            adres.setIdPoczty(1);
+            adres.setIdKraju(1);
+
+            Pracownik p = new Pracownik();
+            p.setImie(imie.trim());
+            p.setNazwisko(nazwisko.trim());
+            p.setPesel(pesel.trim());
+            p.setDataUrodzenia(LocalDate.parse(dataUrodzenia));
+            p.setNrLicencjiLotniczej(nrLicencji != null && !nrLicencji.isBlank() ? nrLicencji.toUpperCase().trim() : null);
+            p.setAdres(adres);
+
+            Pracownik zapisany = pracownikRepository.save(p);
+
+            Zatrudnienie z = new Zatrudnienie();
+            z.setIdPracownika(zapisany.getId());
+            z.setIdStanowiska(stanowiskoId);
+            z.setDataOd(LocalDate.now());
+            zatrudnienieRepository.save(z);
+
+            ra.addFlashAttribute("success", "Dodano nowego członka załogi: " + p.getImie() + " " + p.getNazwisko() + ".");
+        } catch (Exception e) {
+            ra.addFlashAttribute("error", "Błąd dodawania pracownika (sprawdź unikalność numeru PESEL).");
+        }
+        return "redirect:/admin/zaloga";
+    }
+
+    @PostMapping("/zaloga/usun/{id}")
+    public String usunPracownika(@PathVariable Integer id, RedirectAttributes ra) {
+        try {
+            zatrudnienieRepository.deleteAll(
+                    zatrudnienieRepository.findAll().stream().filter(z -> z.getIdPracownika().equals(id)).toList()
+            );
+            pracownikRepository.deleteById(id);
+            ra.addFlashAttribute("success", "Usunięto pracownika z bazy kadr.");
+        } catch (Exception e) {
+            ra.addFlashAttribute("error", "Nie można usunąć pracownika, ponieważ jest przypisany do obsady lotów.");
+        }
+        return "redirect:/admin/zaloga";
+    }
+}

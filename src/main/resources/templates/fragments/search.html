@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+<div th:fragment="wyszukiwarka(akcjaUrl)">
+    <div class="card shadow-sm border-0 mb-4">
+        <div class="card-header bg-primary text-white fw-bold">
+            Wyszukiwarka połączeń lotniczych
+        </div>
+        <div class="card-body">
+            <form th:action="@{${akcjaUrl}}" method="get" class="row g-3 align-items-end">
+                <div class="col-md-4">
+                    <label class="form-label fw-semibold">Lotnisko wylotu</label>
+                    <select name="odlotId" class="form-select">
+                        <option value="">-- Dowolne lotnisko --</option>
+                        <option th:each="l : ${lotniska}"
+                                th:value="${l.id}"
+                                th:selected="${wybranyOdlot != null && wybranyOdlot == l.id}"
+                                th:text="${l.miasto + ' (' + l.kodIata + ') - ' + l.nazwa}">
+                            Warszawa (WAW)
+                        </option>
+                    </select>
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label fw-semibold">Lotnisko przylotu</label>
+                    <select name="przylotId" class="form-select">
+                        <option value="">-- Dowolne lotnisko --</option>
+                        <option th:each="l : ${lotniska}"
+                                th:value="${l.id}"
+                                th:selected="${wybranyPrzylot != null && wybranyPrzylot == l.id}"
+                                th:text="${l.miasto + ' (' + l.kodIata + ') - ' + l.nazwa}">
+                            Londyn (LHR)
+                        </option>
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label fw-semibold">Data lotu</label>
+                    <input type="date" name="data" class="form-control" th:value="${wybranaData}">
+                </div>
+                <div class="col-md-2 d-grid gap-1">
+                    <button type="submit" class="btn btn-primary fw-semibold">Szukaj lotów</button>
+                    <a th:href="@{${akcjaUrl}}" class="btn btn-outline-secondary btn-sm">Wyczyść filtry</a>
+                </div>
+            </form>
+        </div>
+
+        <!-- Wyniki wyszukiwania -->
+        <div class="table-responsive border-top">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-light">
+                <tr>
+                    <th>Nr lotu</th>
+                    <th>Trasa</th>
+                    <th>Odlot</th>
+                    <th>Przylot</th>
+                    <th>Samolot</th>
+                    <th>Cena od</th>
+                    <th class="text-end">Akcja</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:if="${#lists.isEmpty(wynikiLotow)}">
+                    <td colspan="7" class="text-center text-muted py-4">
+                        Brak lotów spełniających wybrane kryteria. Kliknij „Wyczyść filtry”, aby zobaczyć wszystkie połączenia.
+                    </td>
+                </tr>
+                <tr th:each="lot : ${wynikiLotow}">
+                    <td class="fw-bold text-primary" th:text="${lot.numerLotu}">LO281</td>
+                    <td>
+                        <span class="fw-semibold" th:text="${lot.trasa.lotniskoOdlotu.miasto + ' (' + lot.trasa.lotniskoOdlotu.kodIata + ') → ' + lot.trasa.lotniskoPrzylotu.miasto + ' (' + lot.trasa.lotniskoPrzylotu.kodIata + ')'}">
+                            Warszawa → Londyn
+                        </span>
+                        <br>
+                        <small class="text-muted" th:text="'Dystans: ' + ${lot.trasa.dystansKm} + ' km | Czas: ' + ${lot.trasa.standardowyCzasLotu} + ' min'"></small>
+                    </td>
+                    <td th:text="${#temporals.format(lot.planowanyOdlot, 'yyyy-MM-dd HH:mm')}">2026-11-22 12:00</td>
+                    <td th:text="${#temporals.format(lot.planowanyPrzylot, 'yyyy-MM-dd HH:mm')}">2026-11-22 13:55</td>
+                    <td th:text="${lot.samolot.typSamolotu.producent + ' ' + lot.samolot.typSamolotu.model}">Boeing 737</td>
+                    <td class="fw-semibold text-success" th:text="${#numbers.formatDecimal(350 + lot.trasa.dystansKm * 0.30, 1, 2) + ' PLN'}">617.00 PLN</td>
+                    <td class="text-end">
+                        <a th:href="@{/rezerwacja/{id}(id=${lot.id})}" class="btn btn-success btn-sm fw-semibold">
+                            Kup bilet
+                        </a>
+                    </td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+</body>
+</html>
