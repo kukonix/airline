@@ -8,7 +8,7 @@
         </div>
         <div class="card-body">
             <form th:action="@{${akcjaUrl}}" method="get" class="row g-3 align-items-end">
-                <div class="col-md-4">
+                <div class="col-md-3">
                     <label class="form-label fw-semibold">Lotnisko wylotu</label>
                     <select name="odlotId" class="form-select">
                         <option value="">-- Dowolne lotnisko --</option>
@@ -20,7 +20,7 @@
                         </option>
                     </select>
                 </div>
-                <div class="col-md-4">
+                <div class="col-md-3">
                     <label class="form-label fw-semibold">Lotnisko przylotu</label>
                     <select name="przylotId" class="form-select">
                         <option value="">-- Dowolne lotnisko --</option>
@@ -36,6 +36,13 @@
                     <label class="form-label fw-semibold">Data lotu</label>
                     <input type="date" name="data" class="form-control" th:value="${wybranaData}">
                 </div>
+                <div class="col-md-2">
+                    <label class="form-label fw-semibold">Przesiadki</label>
+                    <select name="przesiadki" class="form-select">
+                        <option value="true" th:selected="${uwzglednijPrzesiadki == null || uwzglednijPrzesiadki}">Tak (z przesiadkami)</option>
+                        <option value="false" th:selected="${uwzglednijPrzesiadki != null && !uwzglednijPrzesiadki}">Tylko bezpośrednie</option>
+                    </select>
+                </div>
                 <div class="col-md-2 d-grid gap-1">
                     <button type="submit" class="btn btn-primary fw-semibold">Szukaj lotów</button>
                     <a th:href="@{${akcjaUrl}}" class="btn btn-outline-secondary btn-sm">Wyczyść filtry</a>
@@ -43,7 +50,7 @@
             </form>
         </div>
 
-        <!-- Wyniki wyszukiwania -->
+        <!-- Wyniki wyszukiwania: loty bezpośrednie -->
         <div class="table-responsive border-top">
             <table class="table table-hover align-middle mb-0">
                 <thead class="table-light">
@@ -60,7 +67,12 @@
                 <tbody>
                 <tr th:if="${#lists.isEmpty(wynikiLotow)}">
                     <td colspan="7" class="text-center text-muted py-4">
-                        Brak lotów spełniających wybrane kryteria. Kliknij „Wyczyść filtry”, aby zobaczyć wszystkie połączenia.
+                        <span th:if="${!#lists.isEmpty(polaczeniaZPrzesiadka)}">
+                            Brak lotów bezpośrednich dla wybranych kryteriów — sprawdź połączenia z 1 przesiadką poniżej!
+                        </span>
+                        <span th:if="${#lists.isEmpty(polaczeniaZPrzesiadka)}">
+                            Brak lotów spełniających wybrane kryteria. Kliknij „Wyczyść filtry”, aby zobaczyć wszystkie połączenia.
+                        </span>
                     </td>
                 </tr>
                 <tr th:each="lot : ${wynikiLotow}">
@@ -75,10 +87,61 @@
                     <td th:text="${#temporals.format(lot.planowanyOdlot, 'yyyy-MM-dd HH:mm')}">2026-11-22 12:00</td>
                     <td th:text="${#temporals.format(lot.planowanyPrzylot, 'yyyy-MM-dd HH:mm')}">2026-11-22 13:55</td>
                     <td th:text="${lot.samolot.typSamolotu.producent + ' ' + lot.samolot.typSamolotu.model}">Boeing 737</td>
-                    <td class="fw-semibold text-success" th:text="${#numbers.formatDecimal(350 + lot.trasa.dystansKm * 0.30, 1, 2) + ' PLN'}">617.00 PLN</td>
+                    <td class="fw-semibold text-success" th:text="${#numbers.formatDecimal(stawkaBazowa + lot.trasa.dystansKm * stawkaZaKm, 1, 2) + ' PLN'}">617.00 PLN</td>
                     <td class="text-end">
                         <a th:href="@{/rezerwacja/{id}(id=${lot.id})}" class="btn btn-success btn-sm fw-semibold">
                             Kup bilet
+                        </a>
+                    </td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Połączenia z 1 przesiadką -->
+    <div th:if="${!#lists.isEmpty(polaczeniaZPrzesiadka)}" class="card shadow-sm border-0 mb-4">
+        <div class="card-header bg-dark text-white d-flex justify-content-between align-items-center">
+            <span class="fw-bold">Połączenia z 1 przesiadką</span>
+            <span class="badge bg-warning text-dark" th:text="'Znaleziono: ' + ${#lists.size(polaczeniaZPrzesiadka)}">1</span>
+        </div>
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-light">
+                <tr>
+                    <th>Odcinki</th>
+                    <th>Trasa z przesiadką</th>
+                    <th>Odlot → Przylot</th>
+                    <th>Czas przesiadki</th>
+                    <th>Łączny czas</th>
+                    <th>Cena od</th>
+                    <th class="text-end">Akcja</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:each="p : ${polaczeniaZPrzesiadka}">
+                    <td class="fw-bold text-primary" th:text="${p.lot1.numerLotu + ' → ' + p.lot2.numerLotu}">LO390 → LO381</td>
+                    <td>
+                        <div class="fw-semibold"
+                             th:text="${p.lot1.trasa.lotniskoOdlotu.kodIata + ' → ' + p.lotniskoPrzesiadki.kodIata + ' → ' + p.lot2.trasa.lotniskoPrzylotu.kodIata}">
+                            KRK → WAW → FRA
+                        </div>
+                        <small class="text-muted" th:text="'Przesiadka: ' + ${p.lotniskoPrzesiadki.miasto} + ' (' + ${p.lacznyDystansKm} + ' km)'"></small>
+                    </td>
+                    <td>
+                        <div th:text="${#temporals.format(p.lot1.planowanyOdlot, 'yyyy-MM-dd HH:mm') + ' → ' + #temporals.format(p.lot2.planowanyPrzylot, 'HH:mm')}"></div>
+                        <small class="text-muted" th:text="'Odcinek 1: ' + ${#temporals.format(p.lot1.planowanyPrzylot, 'HH:mm')} + ' | Odcinek 2: ' + ${#temporals.format(p.lot2.planowanyOdlot, 'HH:mm')}"></small>
+                    </td>
+                    <td>
+                        <span class="badge bg-warning text-dark"
+                              th:text="${(p.czasPrzesiadkiMin / 60) + ' godz. ' + (p.czasPrzesiadkiMin % 60) + ' min'}">1 godz. 35 min</span>
+                    </td>
+                    <td th:text="${(p.lacznyCzasPodrozyMin / 60) + ' godz. ' + (p.lacznyCzasPodrozyMin % 60) + ' min'}">4 godz. 25 min</td>
+                    <td class="fw-semibold text-success" th:text="${#numbers.formatDecimal(p.cenaOd, 1, 2) + ' PLN'}">1042.00 PLN</td>
+                    <td class="text-end">
+                        <a th:href="@{/rezerwacja/przesiadka(lot1Id=${p.lot1.id},lot2Id=${p.lot2.id})}"
+                           class="btn btn-success btn-sm fw-semibold">
+                            Kup bilet (2 odcinki)
                         </a>
                     </td>
                 </tr>

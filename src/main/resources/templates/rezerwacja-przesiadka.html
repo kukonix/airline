@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title>Rezerwacja z przesiadką - BADA Airlines</title>
+    <link rel="stylesheet" th:href="@{/webjars/bootstrap/5.3.3/css/bootstrap.min.css}">
+    <style>
+        .fuselage {
+            background: #ffffff;
+            border: 3px solid #cbd5e1;
+            border-top-left-radius: 110px;
+            border-top-right-radius: 110px;
+            border-bottom-left-radius: 28px;
+            border-bottom-right-radius: 28px;
+            padding: 36px 18px 24px 18px;
+            max-width: 340px;
+            margin: 0 auto;
+            box-shadow: 0 8px 20px rgba(0,0,0,0.06);
+        }
+        .seat-btn {
+            width: 40px;
+            height: 36px;
+            font-size: 0.75rem;
+            font-weight: 600;
+            padding: 0;
+            border-radius: 6px 6px 2px 2px;
+        }
+        .seat-business {
+            border-color: #f59e0b;
+            color: #92400e;
+            background-color: #fef3c7;
+        }
+        .seat-business:hover:not(:disabled) {
+            background-color: #f59e0b;
+            color: #fff;
+        }
+        .seat-selected {
+            background-color: #198754 !important;
+            border-color: #146c43 !important;
+            color: #ffffff !important;
+            transform: scale(1.06);
+        }
+        .aisle-label {
+            width: 28px;
+            text-align: center;
+            font-size: 0.72rem;
+            color: #64748b;
+            font-weight: 700;
+        }
+    </style>
+</head>
+<body class="bg-light">
+<div th:replace="~{fragments/navbar :: navbar}"></div>
+
+<div class="container pb-5">
+    <a th:href="@{/}" class="btn btn-outline-secondary btn-sm mb-3">← Powrót do wyszukiwarki</a>
+    <div th:if="${error}" class="alert alert-danger shadow-sm" th:text="${error}">Błąd</div>
+
+    <div class="row g-4">
+        <!-- LEWA KOLUMNA: Formularz zakupu 2 odcinków -->
+        <div class="col-lg-7">
+            <div class="card shadow-sm border-0">
+                <div class="card-header bg-success text-white fw-bold d-flex justify-content-between align-items-center">
+                    <span>Rezerwacja połączenia z przesiadką</span>
+                    <span class="badge bg-warning text-dark"
+                          th:text="'Przesiadka w ' + ${lot1.trasa.lotniskoPrzylotu.kodIata} + ': ' + ${(czasPrzesiadkiMin / 60)} + ' godz. ' + ${(czasPrzesiadkiMin % 60)} + ' min'">
+                        Przesiadka: 1 godz. 35 min
+                    </span>
+                </div>
+                <div class="card-body p-4">
+                    <div class="row g-2 mb-4">
+                        <div class="col-md-6">
+                            <div class="p-2 border rounded bg-light h-100">
+                                <small class="text-muted">Odcinek 1: <strong th:text="${lot1.numerLotu}">LO390</strong></small>
+                                <div class="fw-bold" th:text="${lot1.trasa.lotniskoOdlotu.miasto + ' (' + lot1.trasa.lotniskoOdlotu.kodIata + ') → ' + lot1.trasa.lotniskoPrzylotu.miasto + ' (' + lot1.trasa.lotniskoPrzylotu.kodIata + ')'}"></div>
+                                <small class="text-primary" th:text="${#temporals.format(lot1.planowanyOdlot, 'yyyy-MM-dd HH:mm') + ' → ' + #temporals.format(lot1.planowanyPrzylot, 'HH:mm')}"></small>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="p-2 border rounded bg-light h-100">
+                                <small class="text-muted">Odcinek 2: <strong th:text="${lot2.numerLotu}">LO381</strong></small>
+                                <div class="fw-bold" th:text="${lot2.trasa.lotniskoOdlotu.miasto + ' (' + lot2.trasa.lotniskoOdlotu.kodIata + ') → ' + lot2.trasa.lotniskoPrzylotu.miasto + ' (' + lot2.trasa.lotniskoPrzylotu.kodIata + ')'}"></div>
+                                <small class="text-primary" th:text="${#temporals.format(lot2.planowanyOdlot, 'yyyy-MM-dd HH:mm') + ' → ' + #temporals.format(lot2.planowanyPrzylot, 'HH:mm')}"></small>
+                            </div>
+                        </div>
+                    </div>
+
+                    <form th:action="@{/rezerwacja/przesiadka}" method="post">
+                        <input type="hidden" name="lot1Id" th:value="${lot1.id}">
+                        <input type="hidden" name="lot2Id" th:value="${lot2.id}">
+
+                        <h6 class="text-primary fw-bold mb-2">1. Odcinek 1 (<span th:text="${lot1.numerLotu}">LO390</span>)</h6>
+                        <div class="row g-3 mb-3">
+                            <div class="col-md-7">
+                                <label class="form-label small">Klasa podróży *</label>
+                                <select id="klasa1Select" name="klasa1Id" class="form-select" required>
+                                    <option th:each="k : ${klasy}"
+                                            th:value="${k.id}"
+                                            th:text="${k.nazwa + ' — ' + #numbers.formatDecimal((stawkaBazowa + lot1.trasa.dystansKm * stawkaZaKm) * (k.nazwa == 'Business' ? mnoznikBusiness : 1.0), 1, 2) + ' PLN'}">
+                                    </option>
+                                </select>
+                            </div>
+                            <div class="col-md-5">
+                                <label class="form-label small">Fotel (Odcinek 1) *</label>
+                                <input type="text" id="nrMiejsca1Input" name="nrMiejsca1" class="form-control fw-bold text-center bg-white" placeholder="Kliknij fotel →" readonly required>
+                            </div>
+                        </div>
+
+                        <h6 class="text-primary fw-bold mb-2">2. Odcinek 2 (<span th:text="${lot2.numerLotu}">LO381</span>)</h6>
+                        <div class="row g-3 mb-4">
+                            <div class="col-md-7">
+                                <label class="form-label small">Klasa podróży *</label>
+                                <select id="klasa2Select" name="klasa2Id" class="form-select" required>
+                                    <option th:each="k : ${klasy}"
+                                            th:value="${k.id}"
+                                            th:text="${k.nazwa + ' — ' + #numbers.formatDecimal((stawkaBazowa + lot2.trasa.dystansKm * stawkaZaKm) * (k.nazwa == 'Business' ? mnoznikBusiness : 1.0), 1, 2) + ' PLN'}">
+                                    </option>
+                                </select>
+                            </div>
+                            <div class="col-md-5">
+                                <label class="form-label small">Fotel (Odcinek 2) *</label>
+                                <input type="text" id="nrMiejsca2Input" name="nrMiejsca2" class="form-control fw-bold text-center bg-white" placeholder="Kliknij fotel →" readonly required>
+                            </div>
+                        </div>
+
+                        <hr class="my-4">
+                        <h6 class="text-primary fw-bold mb-3">3. Dane pasażera</h6>
+
+                        <div th:if="${zalogowanyPasazer != null}" class="alert alert-success">
+                            Kupujesz oba bilety jako zalogowany użytkownik:
+                            <strong th:text="${zalogowanyPasazer.imie + ' ' + zalogowanyPasazer.nazwisko}">Jan Kowalski</strong>
+                            (<span th:text="${zalogowanyPasazer.email}">jan@example.com</span>).
+                        </div>
+
+                        <div th:if="${zalogowanyPasazer == null}">
+                            <div class="row g-3 mb-3">
+                                <div class="col-md-6">
+                                    <label class="form-label">Imię *</label>
+                                    <input type="text" name="imie" class="form-control" required maxlength="30">
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label">Nazwisko *</label>
+                                    <input type="text" name="nazwisko" class="form-control" required maxlength="40">
+                                </div>
+                            </div>
+                            <div class="row g-3 mb-3">
+                                <div class="col-md-6">
+                                    <label class="form-label">Adres e-mail *</label>
+                                    <input type="email" name="email" class="form-control" required maxlength="60">
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label">Numer dokumentu *</label>
+                                    <input type="text" name="numerDokumentu" class="form-control" required maxlength="20">
+                                </div>
+                            </div>
+                            <div class="row g-3 mb-4">
+                                <div class="col-md-6">
+                                    <label class="form-label">Data urodzenia *</label>
+                                    <input type="date" name="dataUrodzenia" class="form-control" required>
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label">Telefon kontaktowy</label>
+                                    <input type="text" name="nrTelefonu" class="form-control" maxlength="15">
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="d-flex gap-2">
+                            <button type="submit" class="btn btn-success btn-lg px-4">Potwierdzam i kupuję oba bilety</button>
+                            <a th:href="@{/}" class="btn btn-outline-secondary btn-lg">Anuluj</a>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <!-- PRAWA KOLUMNA: Zakładki z mapami kabiny dla obu odcinków -->
+        <div class="col-lg-5">
+            <div class="card shadow-sm border-0">
+                <div class="card-header bg-dark text-white p-0">
+                    <ul class="nav nav-tabs nav-fill border-0" id="legTabs" role="tablist">
+                        <li class="nav-item" role="presentation">
+                            <button class="nav-link active fw-bold" id="leg1-tab" data-bs-toggle="tab" data-bs-target="#leg1Pane" type="button" role="tab">
+                                Odcinek 1 (<span th:text="${lot1.numerLotu}">LO390</span>)
+                            </button>
+                        </li>
+                        <li class="nav-item" role="presentation">
+                            <button class="nav-link fw-bold" id="leg2-tab" data-bs-toggle="tab" data-bs-target="#leg2Pane" type="button" role="tab">
+                                Odcinek 2 (<span th:text="${lot2.numerLotu}">LO381</span>)
+                            </button>
+                        </li>
+                    </ul>
+                </div>
+                <div class="card-body">
+                    <div class="d-flex justify-content-center gap-2 flex-wrap mb-3 small">
+                        <span class="badge bg-warning text-dark border">Business</span>
+                        <span class="badge bg-light text-primary border border-primary">Economy</span>
+                        <span class="badge bg-success">Wybrane</span>
+                        <span class="badge bg-danger">Zajęte</span>
+                    </div>
+
+                    <div class="tab-content">
+                        <!-- Odcinek 1 -->
+                        <div class="tab-pane fade show active" id="leg1Pane" role="tabpanel">
+                            <div class="text-center small text-muted mb-2" th:text="${lot1.samolot.typSamolotu.producent + ' ' + lot1.samolot.typSamolotu.model}"></div>
+                            <div class="fuselage">
+                                <div class="text-center text-muted small fw-bold mb-3">▲ KOKPIT ODCINKA 1 ▲</div>
+                                <div th:each="rzad : ${kabina1}" class="d-flex justify-content-center align-items-center gap-1 mb-1">
+                                    <button type="button"
+                                            th:each="seat : ${rzad.lewaStrona}"
+                                            th:text="${seat}"
+                                            th:data-seat="${seat}"
+                                            th:data-klasa="${rzad.klasaId}"
+                                            th:disabled="${#lists.contains(zajeteMiejsca1, seat)}"
+                                            th:classappend="${#lists.contains(zajeteMiejsca1, seat)} ? 'btn btn-danger seat-btn leg1-seat' : (${rzad.klasaId == 2} ? 'btn seat-business seat-btn leg1-seat' : 'btn btn-outline-primary seat-btn leg1-seat')"
+                                            onclick="wybierzMiejsce(1, this)">
+                                    </button>
+                                    <div class="aisle-label" th:text="${rzad.numerRzedu}">1</div>
+                                    <button type="button"
+                                            th:each="seat : ${rzad.prawaStrona}"
+                                            th:text="${seat}"
+                                            th:data-seat="${seat}"
+                                            th:data-klasa="${rzad.klasaId}"
+                                            th:disabled="${#lists.contains(zajeteMiejsca1, seat)}"
+                                            th:classappend="${#lists.contains(zajeteMiejsca1, seat)} ? 'btn btn-danger seat-btn leg1-seat' : (${rzad.klasaId == 2} ? 'btn seat-business seat-btn leg1-seat' : 'btn btn-outline-primary seat-btn leg1-seat')"
+                                            onclick="wybierzMiejsce(1, this)">
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Odcinek 2 -->
+                        <div class="tab-pane fade" id="leg2Pane" role="tabpanel">
+                            <div class="text-center small text-muted mb-2" th:text="${lot2.samolot.typSamolotu.producent + ' ' + lot2.samolot.typSamolotu.model}"></div>
+                            <div class="fuselage">
+                                <div class="text-center text-muted small fw-bold mb-3">▲ KOKPIT ODCINKA 2 ▲</div>
+                                <div th:each="rzad : ${kabina2}" class="d-flex justify-content-center align-items-center gap-1 mb-1">
+                                    <button type="button"
+                                            th:each="seat : ${rzad.lewaStrona}"
+                                            th:text="${seat}"
+                                            th:data-seat="${seat}"
+                                            th:data-klasa="${rzad.klasaId}"
+                                            th:disabled="${#lists.contains(zajeteMiejsca2, seat)}"
+                                            th:classappend="${#lists.contains(zajeteMiejsca2, seat)} ? 'btn btn-danger seat-btn leg2-seat' : (${rzad.klasaId == 2} ? 'btn seat-business seat-btn leg2-seat' : 'btn btn-outline-primary seat-btn leg2-seat')"
+                                            onclick="wybierzMiejsce(2, this)">
+                                    </button>
+                                    <div class="aisle-label" th:text="${rzad.numerRzedu}">1</div>
+                                    <button type="button"
+                                            th:each="seat : ${rzad.prawaStrona}"
+                                            th:text="${seat}"
+                                            th:data-seat="${seat}"
+                                            th:data-klasa="${rzad.klasaId}"
+                                            th:disabled="${#lists.contains(zajeteMiejsca2, seat)}"
+                                            th:classappend="${#lists.contains(zajeteMiejsca2, seat)} ? 'btn btn-danger seat-btn leg2-seat' : (${rzad.klasaId == 2} ? 'btn seat-business seat-btn leg2-seat' : 'btn btn-outline-primary seat-btn leg2-seat')"
+                                            onclick="wybierzMiejsce(2, this)">
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script th:src="@{/webjars/bootstrap/5.3.3/js/bootstrap.bundle.min.js}"></script>
+<script>
+    function wybierzMiejsce(leg, btn) {
+        const cls = leg === 1 ? '.leg1-seat' : '.leg2-seat';
+        document.querySelectorAll(cls).forEach(b => b.classList.remove('seat-selected'));
+        btn.classList.add('seat-selected');
+
+        document.getElementById(leg === 1 ? 'nrMiejsca1Input' : 'nrMiejsca2Input').value = btn.getAttribute('data-seat');
+        document.getElementById(leg === 1 ? 'klasa1Select' : 'klasa2Select').value = btn.getAttribute('data-klasa');
+
+        if (leg === 1 && !document.getElementById('nrMiejsca2Input').value) {
+            const tab2 = bootstrap.Tab.getOrCreateInstance(document.getElementById('leg2-tab'));
+            tab2.show();
+        }
+    }
+</script>
+</body>
+</html>

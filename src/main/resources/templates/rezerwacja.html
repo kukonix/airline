@@ -84,7 +84,7 @@
                                 <select id="klasaSelect" name="klasaId" class="form-select" required>
                                     <option th:each="k : ${klasy}"
                                             th:value="${k.id}"
-                                            th:text="${k.nazwa + ' (bagaż ' + k.maksymalnyBagazKg + ' kg) — ' + #numbers.formatDecimal((350 + lot.trasa.dystansKm * 0.30) * (k.nazwa == 'Business' ? 2.2 : 1.0), 1, 2) + ' PLN'}">
+                                            th:text="${k.nazwa + ' (bagaż ' + k.maksymalnyBagazKg + ' kg) — ' + #numbers.formatDecimal((stawkaBazowa + lot.trasa.dystansKm * stawkaZaKm) * (k.nazwa == 'Business' ? mnoznikBusiness : 1.0), 1, 2) + ' PLN'}">
                                     </option>
                                 </select>
                             </div>

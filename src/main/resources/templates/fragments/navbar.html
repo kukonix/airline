@@ -16,7 +16,9 @@
             <div sec:authorize="isAuthenticated()" class="d-flex align-items-center gap-3">
                 <a th:href="@{/dashboard}" class="btn btn-light btn-sm text-primary fw-semibold">Mój panel</a>
                 <span class="navbar-text text-white">
-                    Zalogowany jako: <strong sec:authentication="name">user</strong>
+                    Zalogowany jako:
+                    <strong th:if="${navbarDisplayName != null}" th:text="${navbarDisplayName}">user</strong>
+                    <strong th:unless="${navbarDisplayName != null}" sec:authentication="name">user</strong>
                 </span>
                 <form th:action="@{/logout}" method="post" class="m-0">
                     <button type="submit" class="btn btn-outline-light btn-sm">Wyloguj</button>

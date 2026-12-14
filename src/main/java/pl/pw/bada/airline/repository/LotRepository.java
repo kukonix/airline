@@ -22,4 +22,15 @@ public interface LotRepository extends JpaRepository<Lot, Integer> {
                           @Param("przylotId") Integer przylotId,
                           @Param("dataOd") LocalDateTime dataOd,
                           @Param("dataDo") LocalDateTime dataDo);
+
+    @Query("""
+           SELECT DISTINCT l FROM Lot l
+           LEFT JOIN FETCH l.zaloga
+           WHERE EXISTS (SELECT z FROM l.zaloga z WHERE z.id = :pracownikId)
+           ORDER BY l.planowanyOdlot ASC
+           """)
+    List<Lot> findByZalogaIdOrderByPlanowanyOdlotAsc(@Param("pracownikId") Integer pracownikId);
+
+    @Query("SELECT DISTINCT l FROM Lot l LEFT JOIN FETCH l.zaloga")
+    List<Lot> findAllWithZaloga();
 }

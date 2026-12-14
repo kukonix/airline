@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title>Edycja biletu - BADA Airlines</title>
+    <link rel="stylesheet" th:href="@{/webjars/bootstrap/5.3.3/css/bootstrap.min.css}">
+    <style>
+        .fuselage {
+            background: #ffffff;
+            border: 3px solid #cbd5e1;
+            border-top-left-radius: 110px;
+            border-top-right-radius: 110px;
+            border-bottom-left-radius: 28px;
+            border-bottom-right-radius: 28px;
+            padding: 36px 18px 24px 18px;
+            max-width: 340px;
+            margin: 0 auto;
+            box-shadow: 0 8px 20px rgba(0,0,0,0.06);
+        }
+        .seat-btn {
+            width: 40px;
+            height: 36px;
+            font-size: 0.75rem;
+            font-weight: 600;
+            padding: 0;
+            border-radius: 6px 6px 2px 2px;
+        }
+        .seat-business {
+            border-color: #f59e0b;
+            color: #92400e;
+            background-color: #fef3c7;
+        }
+        .seat-business:hover:not(:disabled) {
+            background-color: #f59e0b;
+            color: #fff;
+        }
+        .seat-selected {
+            background-color: #198754 !important;
+            border-color: #146c43 !important;
+            color: #ffffff !important;
+            transform: scale(1.06);
+        }
+        .aisle-label {
+            width: 28px;
+            text-align: center;
+            font-size: 0.72rem;
+            color: #64748b;
+            font-weight: 700;
+        }
+    </style>
+</head>
+<body class="bg-light">
+<div th:replace="~{fragments/navbar :: navbar}"></div>
+
+<div class="container pb-5">
+    <a th:href="@{/pax/panel}" class="btn btn-outline-secondary btn-sm mb-3">← Powrót do panelu pasażera</a>
+    <div th:if="${error}" class="alert alert-danger shadow-sm" th:text="${error}">Błąd</div>
+
+    <div class="row g-4">
+        <div class="col-lg-6">
+            <div class="card shadow-sm border-0">
+                <div class="card-header bg-primary text-white fw-bold">
+                    Edycja biletu #<span th:text="${bilet.id}">1</span> — Lot <span th:text="${lot.numerLotu}">LO281</span>
+                </div>
+                <div class="card-body p-4">
+                    <div class="alert alert-light border mb-4">
+                        <div class="row g-2">
+                            <div class="col-md-6">
+                                <small class="text-muted">Trasa</small>
+                                <div class="fw-bold" th:text="${lot.trasa.lotniskoOdlotu.miasto + ' (' + lot.trasa.lotniskoOdlotu.kodIata + ') → ' + lot.trasa.lotniskoPrzylotu.miasto + ' (' + lot.trasa.lotniskoPrzylotu.kodIata + ')'}"></div>
+                            </div>
+                            <div class="col-md-6">
+                                <small class="text-muted">Odlot</small>
+                                <div class="fw-bold text-primary" th:text="${#temporals.format(lot.planowanyOdlot, 'yyyy-MM-dd HH:mm')}"></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <form th:action="@{/pax/bilet/{id}/edytuj(id=${bilet.id})}" method="post">
+                        <div class="mb-3">
+                            <label class="form-label">Klasa podróży *</label>
+                            <select id="klasaSelect" name="klasaId" class="form-select" required>
+                                <option th:each="k : ${klasy}"
+                                        th:value="${k.id}"
+                                        th:selected="${k.id == bilet.klasaPodrozy.id}"
+                                        th:text="${k.nazwa + ' (bagaż ' + k.maksymalnyBagazKg + ' kg) — ' + #numbers.formatDecimal((stawkaBazowa + lot.trasa.dystansKm * stawkaZaKm) * (k.nazwa == 'Business' ? mnoznikBusiness : 1.0), 1, 2) + ' PLN'}">
+                                </option>
+                            </select>
+                        </div>
+
+                        <div class="mb-4">
+                            <label class="form-label">Wybrany fotel (kliknij na mapie po prawej) *</label>
+                            <input type="text" id="nrMiejscaInput" name="nrMiejsca"
+                                   class="form-control fw-bold text-center bg-white"
+                                   th:value="${bilet.nrMiejsca}" readonly required>
+                        </div>
+
+                        <div class="d-flex gap-2">
+                            <button type="submit" class="btn btn-success px-4 fw-semibold">Zapisz nowe miejsce / klasę</button>
+                            <a th:href="@{/pax/panel}" class="btn btn-outline-secondary">Anuluj</a>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-6">
+            <div class="card shadow-sm border-0">
+                <div class="card-header bg-dark text-white text-center fw-bold">
+                    Schemat pokładu: <span th:text="${lot.samolot.typSamolotu.producent + ' ' + lot.samolot.typSamolotu.model}">Boeing</span>
+                </div>
+                <div class="card-body">
+                    <div class="d-flex justify-content-center gap-2 flex-wrap mb-3 small">
+                        <span class="badge bg-warning text-dark border">Business</span>
+                        <span class="badge bg-light text-primary border border-primary">Economy (wolne)</span>
+                        <span class="badge bg-success">Wybrane</span>
+                        <span class="badge bg-danger">Zajęte</span>
+                    </div>
+
+                    <div class="fuselage">
+                        <div class="text-center text-muted small fw-bold mb-3">▲ KOKPIT / PRZÓD SAMOLOTU ▲</div>
+
+                        <div th:each="rzad : ${kabina}" class="d-flex justify-content-center align-items-center gap-1 mb-1">
+                            <button type="button"
+                                    th:each="seat : ${rzad.lewaStrona}"
+                                    th:text="${seat}"
+                                    th:data-seat="${seat}"
+                                    th:data-klasa="${rzad.klasaId}"
+                                    th:disabled="${#lists.contains(zajeteMiejsca, seat)}"
+                                    th:classappend="${#lists.contains(zajeteMiejsca, seat)} ? 'btn btn-danger seat-btn' : (${seat == bilet.nrMiejsca} ? 'btn seat-selected seat-btn' : (${rzad.klasaId == 2} ? 'btn seat-business seat-btn' : 'btn btn-outline-primary seat-btn'))"
+                                    onclick="wybierzMiejsce(this)">
+                            </button>
+
+                            <div class="aisle-label" th:text="${rzad.numerRzedu}">1</div>
+
+                            <button type="button"
+                                    th:each="seat : ${rzad.prawaStrona}"
+                                    th:text="${seat}"
+                                    th:data-seat="${seat}"
+                                    th:data-klasa="${rzad.klasaId}"
+                                    th:disabled="${#lists.contains(zajeteMiejsca, seat)}"
+                                    th:classappend="${#lists.contains(zajeteMiejsca, seat)} ? 'btn btn-danger seat-btn' : (${seat == bilet.nrMiejsca} ? 'btn seat-selected seat-btn' : (${rzad.klasaId == 2} ? 'btn seat-business seat-btn' : 'btn btn-outline-primary seat-btn'))"
+                                    onclick="wybierzMiejsce(this)">
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    function wybierzMiejsce(btn) {
+        document.querySelectorAll('.seat-btn').forEach(b => b.classList.remove('seat-selected'));
+        btn.classList.add('seat-selected');
+        document.getElementById('nrMiejscaInput').value = btn.getAttribute('data-seat');
+        document.getElementById('klasaSelect').value = btn.getAttribute('data-klasa');
+    }
+</script>
+<script th:src="@{/webjars/bootstrap/5.3.3/js/bootstrap.bundle.min.js}"></script>
+</body>
+</html>

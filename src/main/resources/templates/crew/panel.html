@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title>Panel Załogi - BADA Airlines</title>
+    <link rel="stylesheet" th:href="@{/webjars/bootstrap/5.3.3/css/bootstrap.min.css}">
+</head>
+<body class="bg-light">
+<div th:replace="~{fragments/navbar :: navbar}"></div>
+
+<div class="container pb-5">
+    <div th:if="${success}" class="alert alert-success shadow-sm" th:text="${success}"></div>
+    <div th:if="${error}" class="alert alert-danger shadow-sm" th:text="${error}"></div>
+
+    <!-- Nagłówek profilu pracownika -->
+    <div class="p-4 mb-4 bg-white rounded-3 shadow-sm border-start border-4 border-info d-flex flex-wrap justify-content-between align-items-center gap-3">
+        <div>
+            <span class="badge bg-info text-dark mb-1">Panel Załogi (ROLE_CREW)</span>
+            <h2 class="h4 fw-bold text-dark mb-1" th:text="${pracownik.imie + ' ' + pracownik.nazwisko}">Marek Zielinski</h2>
+            <span class="badge bg-primary" th:text="${pracownik.aktualneStanowisko}">Kapitan</span>
+        </div>
+        <div class="text-md-end small text-muted">
+            <div>PESEL: <strong th:text="${pracownik.pesel != null ? pracownik.pesel : 'Brak'}">80051212345</strong></div>
+            <div>Nr licencji: <strong th:text="${pracownik.nrLicencjiLotniczej != null ? pracownik.nrLicencjiLotniczej : 'Brak'}">ATPL-PL-1001</strong></div>
+            <div th:if="${aktywneZatrudnienie != null && aktywneZatrudnienie.stanowisko != null}">
+                Wynagrodzenie: <strong th:text="${#numbers.formatDecimal(aktywneZatrudnienie.stanowisko.wynagrodzenie, 1, 2) + ' PLN'}">28000.00 PLN</strong>
+            </div>
+        </div>
+    </div>
+
+    <!-- Podsumowanie statystyk załogi -->
+    <div class="row g-3 mb-4">
+        <div class="col-md-4">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body">
+                    <div class="text-muted small">Przypisane rejsy</div>
+                    <div class="h3 fw-bold text-primary mb-0" th:text="${liczbaLotow}">3</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body">
+                    <div class="text-muted small">Aktywne / planowane</div>
+                    <div class="h3 fw-bold text-success mb-0" th:text="${nadchodzaceLoty + ' (zrealizowane: ' + zrealizowaneLoty + ')'}">2</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body">
+                    <div class="text-muted small">Łączny nalot planowy</div>
+                    <div class="h3 fw-bold text-info mb-0" th:text="${(lacznyCzasMin / 60) + ' godz. ' + (lacznyCzasMin % 60) + ' min'}">5 godz. 30 min</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Grafik lotów -->
+    <div class="card shadow-sm border-0 mb-4">
+        <div class="card-header bg-dark text-white d-flex justify-content-between align-items-center">
+            <span class="fw-bold">Mój grafik lotów i obsady</span>
+            <span class="badge bg-light text-dark" th:text="'Rejsy: ' + ${liczbaLotow}">0</span>
+        </div>
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-light">
+                <tr>
+                    <th>Nr lotu</th>
+                    <th>Trasa i godziny lokalne</th>
+                    <th>Samolot</th>
+                    <th>Pasażerowie</th>
+                    <th>Skład załogi</th>
+                    <th>Aktualizacja statusu i bramki</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:if="${#lists.isEmpty(przypisaneLoty)}">
+                    <td colspan="6" class="text-center text-muted py-4">Nie przypisano Cię jeszcze do żadnego lotu w rozkładzie.</td>
+                </tr>
+                <tr th:each="lot : ${przypisaneLoty}">
+                    <td class="fw-bold text-primary" th:text="${lot.numerLotu}">LO281</td>
+                    <td>
+                        <div class="fw-semibold" th:text="${lot.trasa.kodTrasy + ' (' + lot.trasa.lotniskoOdlotu.miasto + ' → ' + lot.trasa.lotniskoPrzylotu.miasto + ')'}">WAW-LHR</div>
+                        <small class="text-muted" th:text="${#temporals.format(lot.planowanyOdlot, 'yyyy-MM-dd HH:mm') + ' → ' + #temporals.format(lot.planowanyPrzylot, 'HH:mm')}"></small>
+                    </td>
+                    <td>
+                        <div class="fw-semibold" th:text="${lot.samolot.numerRejestracyjny}">SP-LVA</div>
+                        <small class="text-muted" th:text="${lot.samolot.typSamolotu.producent + ' ' + lot.samolot.typSamolotu.model}"></small>
+                    </td>
+                    <td>
+                        <span class="badge bg-secondary" th:text="${liczbaPasazerow[lot.id] + ' os.'}">0 os.</span>
+                    </td>
+                    <td>
+                        <div class="d-flex flex-wrap gap-1">
+                            <span th:each="z : ${lot.zaloga}"
+                                  class="badge"
+                                  th:classappend="${z.id == pracownik.id} ? 'bg-info text-dark' : 'bg-light text-dark border'"
+                                  th:text="${z.imie + ' ' + z.nazwisko + ' (' + z.aktualneStanowisko + ')'}">
+                            </span>
+                        </div>
+                    </td>
+                    <td>
+                        <form th:action="@{/crew/lot/{id}/status(id=${lot.id})}" method="post" class="d-flex gap-2 align-items-center">
+                            <select name="statusLotu" class="form-select form-select-sm" style="width: 135px;">
+                                <option value="P" th:selected="${lot.statusLotu == 'P'}">Planowany (P)</option>
+                                <option value="S" th:selected="${lot.statusLotu == 'S'}">W trakcie (S)</option>
+                                <option value="L" th:selected="${lot.statusLotu == 'L'}">Wylądował (L)</option>
+                                <option value="O" th:selected="${lot.statusLotu == 'O'}">Opóźniony (O)</option>
+                            </select>
+                            <input type="text" name="bramka" class="form-control form-control-sm text-uppercase" style="width: 70px;"
+                                   placeholder="Bramka" th:value="${lot.bramka}">
+                            <button type="submit" class="btn btn-primary btn-sm">Zapisz</button>
+                        </form>
+                    </td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Dolny wiersz: Historia zatrudnienia i edycja danych adresowych -->
+    <div class="row g-4">
+        <div class="col-lg-6">
+            <div class="card shadow-sm border-0 h-100">
+                <div class="card-header bg-secondary text-white fw-bold">Historia zatrudnienia i stanowisk</div>
+                <div class="card-body p-0">
+                    <table class="table table-sm align-middle mb-0">
+                        <thead class="table-light">
+                        <tr>
+                            <th>Stanowisko</th>
+                            <th>Od</th>
+                            <th>Do</th>
+                            <th>Wynagrodzenie</th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        <tr th:each="z : ${pracownik.zatrudnienia}">
+                            <td class="fw-semibold" th:text="${z.stanowisko != null ? z.stanowisko.nazwa : '—'}">Kapitan</td>
+                            <td th:text="${z.dataOd}">2018-01-01</td>
+                            <td th:text="${z.dataDo != null ? z.dataDo : 'Aktywne'}">Aktywne</td>
+                            <td th:text="${z.stanowisko != null ? #numbers.formatDecimal(z.stanowisko.wynagrodzenie, 1, 2) + ' PLN' : '—'}">28000.00 PLN</td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-6">
+            <div class="card shadow-sm border-0 h-100">
+                <div class="card-header bg-info text-dark fw-bold">Moje dane adresowe</div>
+                <div class="card-body">
+                    <form th:action="@{/crew/profil}" method="post" class="row g-2">
+                        <div class="col-md-6">
+                            <label class="form-label small">Miasto *</label>
+                            <input type="text" name="miasto" class="form-control form-control-sm"
+                                   th:value="${pracownik.adres != null ? pracownik.adres.miasto : ''}" required maxlength="50">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small">Ulica *</label>
+                            <input type="text" name="ulica" class="form-control form-control-sm"
+                                   th:value="${pracownik.adres != null ? pracownik.adres.ulica : ''}" required maxlength="60">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small">Numer domu *</label>
+                            <input type="text" name="numerDomu" class="form-control form-control-sm"
+                                   th:value="${pracownik.adres != null ? pracownik.adres.numerDomu : ''}" required maxlength="10">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small">Numer mieszkania</label>
+                            <input type="text" name="numerMieszkania" class="form-control form-control-sm"
+                                   th:value="${pracownik.adres != null ? pracownik.adres.numerMieszkania : ''}" maxlength="10">
+                        </div>
+                        <div class="col-12 mt-3">
+                            <button type="submit" class="btn btn-info text-dark fw-semibold btn-sm">Zapisz adres</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script th:src="@{/webjars/bootstrap/5.3.3/js/bootstrap.bundle.min.js}"></script>
+</body>
+</html>

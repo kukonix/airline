@@ -12,15 +12,84 @@
     <div th:if="${param.kupiono}" class="alert alert-success shadow-sm">
         Bilet został pomyślnie zakupiony i dodany do Twojego konta!
     </div>
+    <div th:if="${param.kupionoPrzesiadka}" class="alert alert-success shadow-sm">
+        Bilety na oba odcinki połączenia z przesiadką zostały pomyślnie zakupione!
+    </div>
+    <div th:if="${success}" class="alert alert-success shadow-sm" th:text="${success}"></div>
+    <div th:if="${error}" class="alert alert-danger shadow-sm" th:text="${error}"></div>
 
-    <div class="p-3 mb-4 bg-white rounded-3 shadow-sm border border-success d-flex justify-content-between align-items-center">
-        <div>
-            <span class="badge bg-success mb-1">Panel Pasażera (ROLE_PAX)</span>
-            <h2 class="h4 fw-bold text-success mb-0" th:if="${pasazer != null}" th:text="${pasazer.imie + ' ' + pasazer.nazwisko}">Jan Kowalski</h2>
+    <div class="p-3 mb-4 bg-white rounded-3 shadow-sm border border-success">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+            <div>
+                <span class="badge bg-success mb-1">Panel Pasażera (ROLE_PAX)</span>
+                <h2 class="h4 fw-bold text-success mb-0" th:if="${pasazer != null}" th:text="${pasazer.imie + ' ' + pasazer.nazwisko}">Jan Kowalski</h2>
+            </div>
+            <div class="d-flex align-items-center gap-3" th:if="${pasazer != null}">
+                <div class="text-end small text-muted">
+                    <div>E-mail: <strong th:text="${pasazer.email}">jan@example.com</strong></div>
+                    <div>Dokument: <strong th:text="${pasazer.numerDokumentu}">EA1234567</strong></div>
+                    <div th:if="${pasazer.adres != null}">
+                        Adres: <strong th:text="${pasazer.adres.ulica + ' ' + pasazer.adres.numerDomu + ', ' + pasazer.adres.miasto}">Marszalkowska 10, Warszawa</strong>
+                    </div>
+                </div>
+                <button class="btn btn-outline-success btn-sm fw-semibold" type="button"
+                        data-bs-toggle="collapse" data-bs-target="#edycjaKontaCollapse">
+                    Edytuj dane konta
+                </button>
+            </div>
         </div>
-        <div class="text-end small text-muted" th:if="${pasazer != null}">
-            <div>E-mail: <strong th:text="${pasazer.email}">jan@example.com</strong></div>
-            <div>Dokument: <strong th:text="${pasazer.numerDokumentu}">EA1234567</strong></div>
+
+        <!-- Formularz edycji danych konta pasażera -->
+        <div th:if="${pasazer != null}" class="collapse mt-3 pt-3 border-top" id="edycjaKontaCollapse">
+            <form th:action="@{/pax/profil}" method="post" class="row g-2">
+                <div class="col-md-3">
+                    <label class="form-label small">Imię *</label>
+                    <input type="text" name="imie" class="form-control form-control-sm" th:value="${pasazer.imie}" required maxlength="30">
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label small">Nazwisko *</label>
+                    <input type="text" name="nazwisko" class="form-control form-control-sm" th:value="${pasazer.nazwisko}" required maxlength="40">
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label small">E-mail (login)</label>
+                    <input type="email" class="form-control form-control-sm bg-light" th:value="${pasazer.email}" disabled>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label small">Numer dokumentu *</label>
+                    <input type="text" name="numerDokumentu" class="form-control form-control-sm" th:value="${pasazer.numerDokumentu}" required maxlength="20">
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label small">Data urodzenia *</label>
+                    <input type="date" name="dataUrodzenia" class="form-control form-control-sm" th:value="${pasazer.dataUrodzenia}" required>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label small">Telefon</label>
+                    <input type="text" name="nrTelefonu" class="form-control form-control-sm" th:value="${pasazer.nrTelefonu != null ? pasazer.nrTelefonu.trim() : ''}" maxlength="15">
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label small">Miasto *</label>
+                    <input type="text" name="miasto" class="form-control form-control-sm" th:value="${pasazer.adres != null ? pasazer.adres.miasto : ''}" required maxlength="50">
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label small">Ulica *</label>
+                    <input type="text" name="ulica" class="form-control form-control-sm" th:value="${pasazer.adres != null ? pasazer.adres.ulica : ''}" required maxlength="60">
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label small">Nr domu *</label>
+                    <input type="text" name="numerDomu" class="form-control form-control-sm" th:value="${pasazer.adres != null ? pasazer.adres.numerDomu : ''}" required maxlength="10">
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label small">Nr mieszkania</label>
+                    <input type="text" name="numerMieszkania" class="form-control form-control-sm" th:value="${pasazer.adres != null ? pasazer.adres.numerMieszkania : ''}" maxlength="10">
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label small">Nowe hasło (opcjonalnie, min. 4 znaki)</label>
+                    <input type="password" name="noweHaslo" class="form-control form-control-sm" placeholder="Zostaw puste, aby nie zmieniać">
+                </div>
+                <div class="col-md-4 d-flex align-items-end justify-content-end">
+                    <button type="submit" class="btn btn-success btn-sm px-4 fw-semibold">Zapisz zmiany konta</button>
+                </div>
+            </form>
         </div>
     </div>
 
@@ -41,24 +110,43 @@
                         <th>Nr lotu</th>
                         <th>Kierunek</th>
                         <th>Data odlotu</th>
+                        <th>Status</th>
                         <th>Miejsce</th>
                         <th>Klasa</th>
                         <th>Bagaż</th>
                         <th>Cena</th>
+                        <th class="text-end">Akcje</th>
                     </tr>
                     </thead>
                     <tbody>
                     <tr th:if="${#lists.isEmpty(mojeBilety)}">
-                        <td colspan="7" class="text-center text-muted py-4">Nie masz jeszcze żadnych biletów. Skorzystaj z wyszukiwarki powyżej!</td>
+                        <td colspan="9" class="text-center text-muted py-4">Nie masz jeszcze żadnych biletów. Skorzystaj z wyszukiwarki powyżej!</td>
                     </tr>
                     <tr th:each="b : ${mojeBilety}">
                         <td class="fw-bold text-success" th:text="${b.lot.numerLotu}">LO281</td>
                         <td th:text="${b.lot.trasa.lotniskoOdlotu.miasto + ' (' + b.lot.trasa.lotniskoOdlotu.kodIata + ') → ' + b.lot.trasa.lotniskoPrzylotu.miasto + ' (' + b.lot.trasa.lotniskoPrzylotu.kodIata + ')'}"></td>
                         <td th:text="${#temporals.format(b.lot.planowanyOdlot, 'yyyy-MM-dd HH:mm')}"></td>
+                        <td>
+                            <span class="badge"
+                                  th:classappend="${b.lot.statusLotu == 'L'} ? 'bg-secondary' : (${b.lot.statusLotu == 'O'} ? 'bg-warning text-dark' : (${b.lot.statusLotu == 'S'} ? 'bg-info text-dark' : 'bg-primary'))"
+                                  th:text="${b.lot.statusLotu == 'L' ? 'Wylądował' : (b.lot.statusLotu == 'S' ? 'W trakcie' : (b.lot.statusLotu == 'O' ? 'Opóźniony' : 'Planowany'))}">Planowany</span>
+                        </td>
                         <td><span class="badge bg-primary" th:text="${b.nrMiejsca}">12A</span></td>
                         <td th:text="${b.klasaPodrozy.nazwa}">Economy</td>
                         <td th:text="${b.klasaPodrozy.maksymalnyBagazKg + ' kg'}">23 kg</td>
                         <td class="fw-semibold" th:text="${#numbers.formatDecimal(b.cena, 1, 2) + ' PLN'}">650.00 PLN</td>
+                        <td class="text-end text-nowrap">
+                            <span th:if="${b.lot.statusLotu == 'L'}" class="small text-muted">Lot zakończony</span>
+                            <span th:if="${b.lot.statusLotu != 'L'}">
+                                <a th:if="${b.lot.statusLotu != 'S'}"
+                                   th:href="@{/pax/bilet/{id}/edytuj(id=${b.id})}"
+                                   class="btn btn-outline-primary btn-sm">Zmień miejsce / klasę</a>
+                                <form th:action="@{/pax/bilet/{id}/anuluj(id=${b.id})}" method="post" class="d-inline"
+                                      onsubmit="return confirm('Czy na pewno chcesz anulować ten bilet?');">
+                                    <button type="submit" class="btn btn-outline-danger btn-sm">Anuluj</button>
+                                </form>
+                            </span>
+                        </td>
                     </tr>
                     </tbody>
                 </table>

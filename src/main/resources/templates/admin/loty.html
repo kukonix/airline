@@ -13,6 +13,7 @@
     <h2 class="h4 fw-bold text-success mb-4">Siatka Połączeń: Loty, Trasy, Lotniska i Załogi</h2>
 
     <div th:if="${success}" class="alert alert-success" th:text="${success}"></div>
+    <div th:if="${warning}" class="alert alert-warning" th:text="${warning}"></div>
     <div th:if="${error}" class="alert alert-danger fw-semibold" th:text="${error}"></div>
 
     <!-- Rząd formularzy: Lotnisko | Trasa | Nowy lot (z kalkulatorem i cyklicznością) -->
@@ -157,14 +158,35 @@
                             </div>
                         </div>
 
-                        <div class="col-12">
-                            <label class="form-label small">Przypisz załogę (przytrzymaj Ctrl)</label>
-                            <select name="zalogaIds" class="form-select form-select-sm" multiple size="2">
-                                <option th:each="p : ${pracownicy}"
-                                        th:value="${p.id}"
-                                        th:text="${p.imie + ' ' + p.nazwisko + ' (' + p.aktualneStanowisko + ')' + (p.nrLicencjiLotniczej != null ? ' [' + p.nrLicencjiLotniczej + ']' : '')}">
-                                </option>
-                            </select>
+                        <div class="col-12 mt-2 pt-2 border-top">
+                            <div class="d-flex justify-content-between align-items-center mb-1">
+                                <label class="form-label small fw-semibold mb-0">Obsada załogi</label>
+                                <div class="form-check form-switch m-0">
+                                    <input class="form-check-input" type="checkbox" id="autoZalogaCheck" name="autoZaloga" value="true"
+                                           onchange="document.getElementById('recznaZalogaBox').classList.toggle('d-none', this.checked)">
+                                    <label class="form-check-label small" for="autoZalogaCheck">Dobierz automatycznie</label>
+                                </div>
+                            </div>
+                            <div id="recznaZalogaBox" class="border rounded p-2 bg-light small" style="max-height: 155px; overflow-y: auto;">
+                                <div class="fw-bold text-primary mb-1" th:if="${!#lists.isEmpty(piloci)}">Kokpit (Piloci)</div>
+                                <div th:each="p : ${piloci}" class="form-check">
+                                    <input class="form-check-input" type="checkbox" name="zalogaIds" th:value="${p.id}" th:id="'add-crew-' + ${p.id}">
+                                    <label class="form-check-label" th:for="'add-crew-' + ${p.id}"
+                                           th:text="${p.imie + ' ' + p.nazwisko + ' (' + p.aktualneStanowisko + ')' + (p.nrLicencjiLotniczej != null ? ' [' + p.nrLicencjiLotniczej + ']' : '')}"></label>
+                                </div>
+                                <div class="fw-bold text-success mt-2 mb-1" th:if="${!#lists.isEmpty(personelPokladowy)}">Personel pokładowy</div>
+                                <div th:each="p : ${personelPokladowy}" class="form-check">
+                                    <input class="form-check-input" type="checkbox" name="zalogaIds" th:value="${p.id}" th:id="'add-crew-' + ${p.id}">
+                                    <label class="form-check-label" th:for="'add-crew-' + ${p.id}"
+                                           th:text="${p.imie + ' ' + p.nazwisko + ' (' + p.aktualneStanowisko + ')' + (p.nrLicencjiLotniczej != null ? ' [' + p.nrLicencjiLotniczej + ']' : '')}"></label>
+                                </div>
+                                <div class="fw-bold text-secondary mt-2 mb-1" th:if="${!#lists.isEmpty(pozostaliPracownicy)}">Pozostali pracownicy</div>
+                                <div th:each="p : ${pozostaliPracownicy}" class="form-check">
+                                    <input class="form-check-input" type="checkbox" name="zalogaIds" th:value="${p.id}" th:id="'add-crew-' + ${p.id}">
+                                    <label class="form-check-label" th:for="'add-crew-' + ${p.id}"
+                                           th:text="${p.imie + ' ' + p.nazwisko + ' (' + p.aktualneStanowisko + ')'}"></label>
+                                </div>
+                            </div>
                         </div>
 
                         <div class="col-12 mt-2">
@@ -231,52 +253,123 @@
                     <td colspan="7" class="text-center text-muted py-4">Brak lotów spełniających wybrane kryteria filtrowania.</td>
                 </tr>
                 <tr th:each="lot : ${loty}">
-                    <form th:action="@{/admin/loty/edytuj/{id}(id=${lot.id})}" method="post">
-                        <td class="fw-bold text-primary" th:text="${lot.numerLotu}">LO281</td>
-                        <td>
-                            <div class="fw-semibold" th:text="${lot.trasa.kodTrasy}">WAW-LHR</div>
-                            <small class="text-muted" th:text="${#temporals.format(lot.planowanyOdlot, 'yyyy-MM-dd HH:mm') + ' → ' + #temporals.format(lot.planowanyPrzylot, 'HH:mm')}"></small>
-                        </td>
-                        <td>
-                            <select name="samolotId" class="form-select form-select-sm">
-                                <option th:each="s : ${samoloty}"
-                                        th:value="${s.id}"
-                                        th:selected="${s.id == lot.samolot.id}"
-                                        th:text="${s.numerRejestracyjny + ' - ' + s.typSamolotu.model}">
-                                </option>
-                            </select>
-                        </td>
-                        <td>
-                            <input type="text" name="bramka" class="form-control form-control-sm text-uppercase" style="width: 68px;" th:value="${lot.bramka}">
-                        </td>
-                        <td>
-                            <select name="statusLotu" class="form-select form-select-sm" style="width: 135px;">
-                                <option value="P" th:selected="${lot.statusLotu == 'P'}">Planowany (P)</option>
-                                <option value="S" th:selected="${lot.statusLotu == 'S'}">W trakcie (S)</option>
-                                <option value="L" th:selected="${lot.statusLotu == 'L'}">Wylądował (L)</option>
-                                <option value="O" th:selected="${lot.statusLotu == 'O'}">Opóźniony (O)</option>
-                            </select>
-                        </td>
-                        <td>
-                            <select name="zalogaIds" class="form-select form-select-sm" multiple size="2" style="min-width: 210px;">
-                                <option th:each="p : ${pracownicy}"
-                                        th:value="${p.id}"
-                                        th:selected="${#lists.contains(lot.zaloga, p)}"
-                                        th:text="${p.imie + ' ' + p.nazwisko + ' (' + p.aktualneStanowisko + ')'}">
-                                </option>
-                            </select>
-                        </td>
-                        <td class="text-end text-nowrap">
-                            <button type="submit" class="btn btn-primary btn-sm">Zapisz</button>
-                    </form>
-                    <form th:action="@{/admin/loty/usun/{id}(id=${lot.id})}" method="post" class="d-inline"
-                          onsubmit="return confirm('Usunąć ten lot z rozkładu?');">
-                        <button type="submit" class="btn btn-outline-danger btn-sm">Usuń</button>
-                    </form>
+                    <td class="fw-bold text-primary">
+                        <form th:id="'edit-lot-' + ${lot.id}" th:action="@{/admin/loty/edytuj/{id}(id=${lot.id})}" method="post" class="d-none"></form>
+                        <span th:text="${lot.numerLotu}">LO281</span>
+                    </td>
+                    <td>
+                        <div class="fw-semibold" th:text="${lot.trasa.kodTrasy}">WAW-LHR</div>
+                        <small class="text-muted" th:text="${#temporals.format(lot.planowanyOdlot, 'yyyy-MM-dd HH:mm') + ' → ' + #temporals.format(lot.planowanyPrzylot, 'HH:mm')}"></small>
+                    </td>
+                    <td>
+                        <select name="samolotId" class="form-select form-select-sm" th:attr="form='edit-lot-' + ${lot.id}">
+                            <option th:each="s : ${samoloty}"
+                                    th:value="${s.id}"
+                                    th:selected="${s.id == lot.samolot.id}"
+                                    th:text="${s.numerRejestracyjny + ' - ' + s.typSamolotu.model}">
+                            </option>
+                        </select>
+                    </td>
+                    <td>
+                        <input type="text" name="bramka" class="form-control form-control-sm text-uppercase" style="width: 68px;"
+                               th:value="${lot.bramka}" th:attr="form='edit-lot-' + ${lot.id}">
+                    </td>
+                    <td>
+                        <select name="statusLotu" class="form-select form-select-sm" style="width: 135px;" th:attr="form='edit-lot-' + ${lot.id}">
+                            <option value="P" th:selected="${lot.statusLotu == 'P'}">Planowany (P)</option>
+                            <option value="S" th:selected="${lot.statusLotu == 'S'}">W trakcie (S)</option>
+                            <option value="L" th:selected="${lot.statusLotu == 'L'}">Wylądował (L)</option>
+                            <option value="O" th:selected="${lot.statusLotu == 'O'}">Opóźniony (O)</option>
+                        </select>
+                    </td>
+                    <td style="min-width: 240px;">
+                        <div class="d-flex flex-wrap gap-1 mb-1">
+                            <span class="badge"
+                                  th:classappend="${#lists.size(lot.zaloga) >= lot.samolot.typSamolotu.wymaganaZaloga} ? 'bg-success' : 'bg-warning text-dark'"
+                                  th:text="${#lists.size(lot.zaloga) + ' / ' + lot.samolot.typSamolotu.wymaganaZaloga + ' os.'}">3 / 4 os.</span>
+                            <span th:each="z : ${lot.zaloga}"
+                                  class="badge bg-light text-dark border"
+                                  th:text="${z.imie + ' ' + z.nazwisko + ' (' + z.aktualneStanowisko + ')'}"></span>
+                        </div>
+                        <div class="d-flex gap-1">
+                            <button type="button" class="btn btn-outline-primary btn-sm py-0 px-2"
+                                    data-bs-toggle="modal"
+                                    th:data-bs-target="'#zalogaModal-' + ${lot.id}">
+                                Edytuj załogę
+                            </button>
+                            <form th:action="@{/admin/loty/{id}/auto-zaloga(id=${lot.id})}" method="post" class="d-inline">
+                                <button type="submit" class="btn btn-outline-success btn-sm py-0 px-2" title="Automatycznie dobierz dostępną załogę">
+                                    Auto
+                                </button>
+                            </form>
+                        </div>
+                    </td>
+                    <td class="text-end text-nowrap">
+                        <button type="submit" class="btn btn-primary btn-sm" th:attr="form='edit-lot-' + ${lot.id}">Zapisz</button>
+                        <form th:action="@{/admin/loty/usun/{id}(id=${lot.id})}" method="post" class="d-inline"
+                              onsubmit="return confirm('Usunąć ten lot z rozkładu?');">
+                            <button type="submit" class="btn btn-outline-danger btn-sm">Usuń</button>
+                        </form>
                     </td>
                 </tr>
                 </tbody>
             </table>
+        </div>
+    </div>
+
+    <!-- Modale edycji obsady załogi dla każdego lotu -->
+    <div th:each="lot : ${loty}" class="modal fade" th:id="'zalogaModal-' + ${lot.id}" tabindex="-1">
+        <div class="modal-dialog modal-dialog-scrollable">
+            <div class="modal-content">
+                <form th:action="@{/admin/loty/{id}/zaloga(id=${lot.id})}" method="post">
+                    <div class="modal-header bg-dark text-white">
+                        <h5 class="modal-title h6 fw-bold">
+                            Obsada załogi — <span th:text="${lot.numerLotu + ' (' + lot.trasa.kodTrasy + ')'}">LO281</span>
+                        </h5>
+                        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                    </div>
+                    <div class="modal-body">
+                        <div class="alert alert-info py-2 small">
+                            Samolot <strong th:text="${lot.samolot.typSamolotu.producent + ' ' + lot.samolot.typSamolotu.model}"></strong>
+                            wymaga min. <strong th:text="${lot.samolot.typSamolotu.wymaganaZaloga}">4</strong> członków załogi (zalecany Kapitan).
+                        </div>
+
+                        <div class="fw-bold text-primary small mb-1" th:if="${!#lists.isEmpty(piloci)}">Kokpit (Piloci)</div>
+                        <div th:each="p : ${piloci}" class="form-check">
+                            <input class="form-check-input" type="checkbox" name="zalogaIds"
+                                   th:value="${p.id}"
+                                   th:id="'modal-' + ${lot.id} + '-crew-' + ${p.id}"
+                                   th:checked="${lot.zaloga.![id].contains(p.id)}">
+                            <label class="form-check-label small" th:for="'modal-' + ${lot.id} + '-crew-' + ${p.id}"
+                                   th:text="${p.imie + ' ' + p.nazwisko + ' (' + p.aktualneStanowisko + ')' + (p.nrLicencjiLotniczej != null ? ' [' + p.nrLicencjiLotniczej + ']' : '')}"></label>
+                        </div>
+
+                        <div class="fw-bold text-success small mt-3 mb-1" th:if="${!#lists.isEmpty(personelPokladowy)}">Personel pokładowy</div>
+                        <div th:each="p : ${personelPokladowy}" class="form-check">
+                            <input class="form-check-input" type="checkbox" name="zalogaIds"
+                                   th:value="${p.id}"
+                                   th:id="'modal-' + ${lot.id} + '-crew-' + ${p.id}"
+                                   th:checked="${lot.zaloga.![id].contains(p.id)}">
+                            <label class="form-check-label small" th:for="'modal-' + ${lot.id} + '-crew-' + ${p.id}"
+                                   th:text="${p.imie + ' ' + p.nazwisko + ' (' + p.aktualneStanowisko + ')' + (p.nrLicencjiLotniczej != null ? ' [' + p.nrLicencjiLotniczej + ']' : '')}"></label>
+                        </div>
+
+                        <div class="fw-bold text-secondary small mt-3 mb-1" th:if="${!#lists.isEmpty(pozostaliPracownicy)}">Pozostali pracownicy</div>
+                        <div th:each="p : ${pozostaliPracownicy}" class="form-check">
+                            <input class="form-check-input" type="checkbox" name="zalogaIds"
+                                   th:value="${p.id}"
+                                   th:id="'modal-' + ${lot.id} + '-crew-' + ${p.id}"
+                                   th:checked="${lot.zaloga.![id].contains(p.id)}">
+                            <label class="form-check-label small" th:for="'modal-' + ${lot.id} + '-crew-' + ${p.id}"
+                                   th:text="${p.imie + ' ' + p.nazwisko + ' (' + p.aktualneStanowisko + ')'}"></label>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Anuluj</button>
+                        <button type="submit" class="btn btn-primary btn-sm fw-semibold">Zapisz obsadę załogi</button>
+                    </div>
+                </form>
+            </div>
         </div>
     </div>
 </div>

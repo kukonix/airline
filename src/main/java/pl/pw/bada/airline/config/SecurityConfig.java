@@ -26,6 +26,7 @@ public class SecurityConfig {
                         .requestMatchers("/", "/login", "/register", "/rezerwacja/**", "/favicon.ico", "/css/**", "/webjars/**", "/h2-console/**", "/error/**").permitAll()
                         .requestMatchers("/admin/**").hasRole("ADMIN")
                         .requestMatchers("/pax/**").hasRole("PAX")
+                        .requestMatchers("/crew/**").hasRole("CREW")
                         .anyRequest().authenticated()
                 )
                 .csrf(csrf -> csrf.ignoringRequestMatchers("/h2-console/**", "/logout"))
