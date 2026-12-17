@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title>Panel Finansowy Linii - Admin BADA Airlines</title>
+    <link rel="stylesheet" th:href="@{/webjars/bootstrap/5.3.3/css/bootstrap.min.css}">
+</head>
+<body class="bg-light">
+<div th:replace="~{fragments/navbar :: navbar}"></div>
+
+<div class="container pb-5">
+    <a th:href="@{/admin/panel}" class="btn btn-outline-secondary btn-sm mb-2">← Powrót do pulpitu Admina</a>
+    <h2 class="h4 fw-bold text-primary mb-4">Panel Finansowy Linii (Przychody i Wydatki)</h2>
+
+    <!-- 4 karty KPI -->
+    <div class="row g-3 mb-4">
+        <div class="col-md-6 col-lg-3">
+            <div class="card border-0 shadow-sm h-100 border-start border-4 border-success">
+                <div class="card-body">
+                    <div class="text-muted small fw-semibold">Przychody z biletów</div>
+                    <div class="fs-4 fw-bold text-success" th:text="${#numbers.formatDecimal(przychodyBilety, 1, 2) + ' PLN'}">0.00 PLN</div>
+                    <small class="text-muted" th:text="'Sprzedano biletów: ' + ${liczbaBiletow}">0</small>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-6 col-lg-3">
+            <div class="card border-0 shadow-sm h-100 border-start border-4 border-warning">
+                <div class="card-body">
+                    <div class="text-muted small fw-semibold">Wydatki na przeglądy techniczne</div>
+                    <div class="fs-4 fw-bold text-dark" th:text="${#numbers.formatDecimal(kosztyPrzegladow, 1, 2) + ' PLN'}">0.00 PLN</div>
+                    <small class="text-muted" th:text="'Zakończone: ' + ${#numbers.formatDecimal(kosztyPrzegladowZakonczone, 1, 2)} + ' PLN'">0.00 PLN</small>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-6 col-lg-3">
+            <div class="card border-0 shadow-sm h-100 border-start border-4 border-info">
+                <div class="card-body">
+                    <div class="text-muted small fw-semibold">Miesięczne płace kadr</div>
+                    <div class="fs-4 fw-bold text-dark" th:text="${#numbers.formatDecimal(kosztyWynagrodzen, 1, 2) + ' PLN'}">0.00 PLN</div>
+                    <small class="text-muted" th:text="'Aktywne etaty: ' + ${#lists.size(aktywneEtaty)}">0</small>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-6 col-lg-3">
+            <div class="card border-0 shadow-sm h-100 border-start border-4"
+                 th:classappend="${bilans.signum() >= 0} ? 'border-success' : 'border-danger'">
+                <div class="card-body">
+                    <div class="text-muted small fw-semibold">Bilans ogólny</div>
+                    <div class="fs-4 fw-bold"
+                         th:classappend="${bilans.signum() >= 0} ? 'text-success' : 'text-danger'"
+                         th:text="${#numbers.formatDecimal(bilans, 1, 2) + ' PLN'}">0.00 PLN</div>
+                    <small class="text-muted" th:text="'Wydatki łącznie: ' + ${#numbers.formatDecimal(wydatkiLacznie, 1, 2)} + ' PLN'">0.00 PLN</small>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Tabela 1: Przychody wg lotów -->
+    <div class="card shadow-sm border-0 mb-4">
+        <div class="card-header bg-success text-white d-flex justify-content-between align-items-center">
+            <span class="fw-bold">Przychody ze sprzedaży biletów wg lotów</span>
+            <span class="badge bg-light text-dark"
+                  th:text="'Economy: ' + ${#numbers.formatDecimal(przychodyEconomy, 1, 2)} + ' PLN | Business: ' + ${#numbers.formatDecimal(przychodyBusiness, 1, 2)} + ' PLN'"></span>
+        </div>
+        <div class="table-responsive">
+            <table class="table table-sm table-hover align-middle mb-0">
+                <thead class="table-light">
+                <tr>
+                    <th>Nr lotu</th>
+                    <th>Trasa</th>
+                    <th>Planowany odlot</th>
+                    <th>Liczba biletów</th>
+                    <th class="text-end">Przychód</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:if="${#lists.isEmpty(przychodyWgLotow)}">
+                    <td colspan="5" class="text-center text-muted py-3">Brak sprzedanych biletów.</td>
+                </tr>
+                <tr th:each="p : ${przychodyWgLotow}">
+                    <td class="fw-bold text-primary" th:text="${p.lot.numerLotu}">LO281</td>
+                    <td th:text="${p.lot.trasa.kodTrasy}">WAW-LHR</td>
+                    <td th:text="${#temporals.format(p.lot.planowanyOdlot, 'yyyy-MM-dd HH:mm')}">2026-11-20 07:30</td>
+                    <td th:text="${p.liczbaBiletow}">2</td>
+                    <td class="text-end fw-semibold text-success" th:text="${#numbers.formatDecimal(p.przychod, 1, 2) + ' PLN'}">2500.00 PLN</td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="row g-4">
+        <!-- Tabela 2: Koszty przeglądów technicznych -->
+        <div class="col-lg-6">
+            <div class="card shadow-sm border-0 h-100">
+                <div class="card-header bg-dark text-white d-flex justify-content-between align-items-center">
+                    <span class="fw-bold">Wydatki — Przeglądy techniczne</span>
+                    <span class="badge bg-warning text-dark"
+                          th:text="'W trakcie: ' + ${#numbers.formatDecimal(kosztyPrzegladowWTrakcie, 1, 2)} + ' PLN'"></span>
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-sm table-hover align-middle mb-0">
+                        <thead class="table-light">
+                        <tr>
+                            <th>Samolot</th>
+                            <th>Typ</th>
+                            <th>Okres</th>
+                            <th>Status</th>
+                            <th class="text-end">Koszt</th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        <tr th:each="pr : ${przeglady}">
+                            <td class="fw-bold" th:text="${pr.samolot.numerRejestracyjny}">SP-LVA</td>
+                            <td th:text="${pr.typPrzegladu.nazwa}">A-check</td>
+                            <td class="small" th:text="${pr.dataRozpoczecia + ' → ' + (pr.dataZakonczenia != null ? pr.dataZakonczenia : 'w trakcie')}"></td>
+                            <td>
+                                <span class="badge"
+                                      th:classappend="${#strings.equalsIgnoreCase(pr.wynikInspekcji, 'W trakcie')} ? 'bg-warning text-dark' : (${#strings.equalsIgnoreCase(pr.wynikInspekcji, 'Pozytywny')} ? 'bg-success' : 'bg-danger')"
+                                      th:text="${pr.wynikInspekcji}">Pozytywny</span>
+                            </td>
+                            <td class="text-end fw-semibold" th:text="${#numbers.formatDecimal(pr.koszt, 1, 2) + ' PLN'}">18500.00 PLN</td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- Tabela 3: Miesięczne wynagrodzenia załogi -->
+        <div class="col-lg-6">
+            <div class="card shadow-sm border-0 h-100">
+                <div class="card-header bg-info text-white fw-bold">Wydatki — Miesięczne wynagrodzenia aktywnej załogi</div>
+                <div class="table-responsive">
+                    <table class="table table-sm table-hover align-middle mb-0">
+                        <thead class="table-light">
+                        <tr>
+                            <th>Pracownik</th>
+                            <th>Stanowisko</th>
+                            <th class="text-end">Wynagrodzenie</th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        <tr th:each="e : ${aktywneEtaty}">
+                            <td class="fw-semibold" th:text="${e.pracownik.imie + ' ' + e.pracownik.nazwisko}">Marek Zielinski</td>
+                            <td th:text="${e.stanowisko}">Kapitan</td>
+                            <td class="text-end fw-semibold" th:text="${#numbers.formatDecimal(e.wynagrodzenie, 1, 2) + ' PLN'}">28000.00 PLN</td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script th:src="@{/webjars/bootstrap/5.3.3/js/bootstrap.bundle.min.js}"></script>
+</body>
+</html>

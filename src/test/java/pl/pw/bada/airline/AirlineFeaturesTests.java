@@ -17,12 +17,20 @@ import pl.pw.bada.airline.controller.CrewController;
 import pl.pw.bada.airline.controller.HomeController;
 import pl.pw.bada.airline.model.Bilet;
 import pl.pw.bada.airline.model.Lot;
+import pl.pw.bada.airline.model.Lotnisko;
 import pl.pw.bada.airline.model.Pasazer;
 import pl.pw.bada.airline.model.Pracownik;
+import pl.pw.bada.airline.model.PrzegladTechniczny;
+import pl.pw.bada.airline.model.Samolot;
+import pl.pw.bada.airline.model.Trasa;
 import pl.pw.bada.airline.repository.BiletRepository;
 import pl.pw.bada.airline.repository.LotRepository;
+import pl.pw.bada.airline.repository.LotniskoRepository;
 import pl.pw.bada.airline.repository.PasazerRepository;
 import pl.pw.bada.airline.repository.PracownikRepository;
+import pl.pw.bada.airline.repository.PrzegladTechnicznyRepository;
+import pl.pw.bada.airline.repository.SamolotRepository;
+import pl.pw.bada.airline.repository.TrasaRepository;
 import pl.pw.bada.airline.service.AirlineLogicService;
 import pl.pw.bada.airline.service.AirlineLogicService.PolaczenieZPrzesiadka;
 import pl.pw.bada.airline.service.CrewValidationService;
@@ -45,6 +53,10 @@ class AirlineFeaturesTests {
     @Autowired private PracownikRepository pracownikRepository;
     @Autowired private PasazerRepository pasazerRepository;
     @Autowired private BiletRepository biletRepository;
+    @Autowired private PrzegladTechnicznyRepository przegladRepository;
+    @Autowired private SamolotRepository samolotRepository;
+    @Autowired private TrasaRepository trasaRepository;
+    @Autowired private LotniskoRepository lotniskoRepository;
     @Autowired private HomeController homeController;
     @Autowired private CrewController crewController;
     @Autowired private AdminController adminController;
@@ -365,5 +377,326 @@ class AirlineFeaturesTests {
                 3, "Krakow", "Florianska", "11", badRa);
         assertTrue(badRa.getFlashAttributes().containsKey("error"));
         assertTrue(pracownikRepository.findByNrLicencjiLotniczejIgnoreCase("CC-PL-6124").isEmpty());
+    }
+
+    @Test
+    void maintenanceReleaseWhenAircraftStatusChangedToActiveAndViaFinishEndpoint() {
+        // Seeded SP-LVB (id=2) has status S and open inspection id=2
+        RedirectAttributesModelMap statusRa = new RedirectAttributesModelMap();
+        adminController.zmienStatusSamolotu(2, "A", statusRa);
+        assertTrue(statusRa.getFlashAttributes().containsKey("success"));
+
+        Samolot spLvb = samolotRepository.findById(2).orElseThrow();
+        assertEquals("A", spLvb.getStatusTechniczny());
+        PrzegladTechniczny inspekcja2 = przegladRepository.findById(2).orElseThrow();
+        assertNotNull(inspekcja2.getDataZakonczenia());
+        assertEquals("Pozytywny", inspekcja2.getWynikInspekcji());
+
+        // Send SP-LVA (id=1) to maintenance, finish negatively (stays S), then add another and finish positively (returns to A)
+        adminController.wyslijNaPrzeglad(1, 1, new BigDecimal("12000.00"), "Usterka klap", new RedirectAttributesModelMap());
+        Samolot spLva = samolotRepository.findById(1).orElseThrow();
+        assertEquals("S", spLva.getStatusTechniczny());
+
+        PrzegladTechniczny neg = przegladRepository.findBySamolotId(1).stream()
+                .filter(p -> p.getDataZakonczenia() == null)
+                .findFirst().orElseThrow();
+        adminController.zakonczPrzeglad(neg.getId(), "Negatywny", new RedirectAttributesModelMap());
+        assertEquals("Negatywny", przegladRepository.findById(neg.getId()).orElseThrow().getWynikInspekcji());
+        assertEquals("S", samolotRepository.findById(1).orElseThrow().getStatusTechniczny());
+
+        adminController.wyslijNaPrzeglad(1, 1, new BigDecimal("5000.00"), "Poprawka", new RedirectAttributesModelMap());
+        PrzegladTechniczny poz = przegladRepository.findBySamolotId(1).stream()
+                .filter(p -> p.getDataZakonczenia() == null)
+                .findFirst().orElseThrow();
+        adminController.zakonczPrzeglad(poz.getId(), "Pozytywny", new RedirectAttributesModelMap());
+        assertEquals("Pozytywny", przegladRepository.findById(poz.getId()).orElseThrow().getWynikInspekcji());
+        assertNotNull(przegladRepository.findById(poz.getId()).orElseThrow().getDataZakonczenia());
+        assertEquals("A", samolotRepository.findById(1).orElseThrow().getStatusTechniczny());
+    }
+
+    @Test
+    void cyclicFlightCreationGeneratesExactWeeklySeriesAndRejectsEmptyDays() {
+        long countBefore = lotRepository.count();
+
+        // Empty days rejected
+        RedirectAttributesModelMap emptyDaysRa = new RedirectAttributesModelMap();
+        adminController.dodajLot(
+                "LO777", 2, 1, "2026-12-07T08:00", null, "G01",
+                null, true, true, List.of(), 4, false, 60, null, emptyDaysRa);
+        assertTrue(emptyDaysRa.getFlashAttributes().containsKey("error"));
+        assertEquals(countBefore, lotRepository.count());
+
+        // Mon (1) + Wed (3) for 4 weeks starting 2026-12-07 (Monday) -> exactly 8 flights
+        RedirectAttributesModelMap okRa = new RedirectAttributesModelMap();
+        adminController.dodajLot(
+                "LO778", 2, 1, "2026-12-07T08:00", null, "G01",
+                null, true, true, List.of(1, 3), 4, false, 60, null, okRa);
+        assertTrue(okRa.getFlashAttributes().containsKey("success"));
+        assertEquals(countBefore + 8, lotRepository.count());
+
+        List<Lot> created = lotRepository.findAll().stream()
+                .filter(l -> "LO778".equals(l.getNumerLotu()))
+                .toList();
+        assertEquals(8, created.size());
+        assertTrue(created.stream().allMatch(l ->
+                l.getPlanowanyOdlot().getDayOfWeek().getValue() == 1 || l.getPlanowanyOdlot().getDayOfWeek().getValue() == 3));
+
+        // Invalid period (<1 or >52) rejected
+        RedirectAttributesModelMap badPeriodZero = new RedirectAttributesModelMap();
+        adminController.dodajLot(
+                "LO779", 2, 1, "2026-12-07T08:00", null, "G01",
+                null, true, true, List.of(1), 0, false, 60, null, badPeriodZero);
+        assertTrue(badPeriodZero.getFlashAttributes().containsKey("error"));
+
+        RedirectAttributesModelMap badPeriod53 = new RedirectAttributesModelMap();
+        adminController.dodajLot(
+                "LO780", 2, 1, "2026-12-07T08:00", null, "G01",
+                null, true, true, List.of(1), 53, false, 60, null, badPeriod53);
+        assertTrue(badPeriod53.getFlashAttributes().containsKey("error"));
+
+        // 2 weeks, 1 weekday (Friday = 5) -> 2 flights
+        RedirectAttributesModelMap twoWeeksRa = new RedirectAttributesModelMap();
+        adminController.dodajLot(
+                "LO781", 2, 1, "2026-12-07T14:00", null, "G02",
+                null, true, true, List.of(5), 2, false, 60, null, twoWeeksRa);
+        assertTrue(twoWeeksRa.getFlashAttributes().containsKey("success"));
+        assertEquals(2, lotRepository.findAll().stream().filter(l -> "LO781".equals(l.getNumerLotu())).count());
+    }
+
+    @Test
+    void flightFilteringWorksForAdminAndPassenger() {
+        // Admin filters: date, flight number, aircraft reg, airport (matches dep OR arr), combined
+        ConcurrentModel mDate = new ConcurrentModel();
+        adminController.loty("2026-11-22", null, null, null, mDate);
+        @SuppressWarnings("unchecked")
+        List<Lot> byDate = (List<Lot>) mDate.getAttribute("loty");
+        assertEquals(3, byDate.size());
+
+        ConcurrentModel mNum = new ConcurrentModel();
+        adminController.loty(null, "LO381", null, null, mNum);
+        @SuppressWarnings("unchecked")
+        List<Lot> byNum = (List<Lot>) mNum.getAttribute("loty");
+        assertEquals(1, byNum.size());
+        assertEquals("LO381", byNum.get(0).getNumerLotu());
+
+        ConcurrentModel mPlane = new ConcurrentModel();
+        adminController.loty(null, null, "SP-LNA", null, mPlane);
+        @SuppressWarnings("unchecked")
+        List<Lot> byPlane = (List<Lot>) mPlane.getAttribute("loty");
+        assertEquals(1, byPlane.size());
+        assertEquals("LO381", byPlane.get(0).getNumerLotu());
+
+        ConcurrentModel mAirport = new ConcurrentModel();
+        adminController.loty(null, null, null, 4, mAirport); // FRA is arrival of LO381
+        @SuppressWarnings("unchecked")
+        List<Lot> byAirport = (List<Lot>) mAirport.getAttribute("loty");
+        assertEquals(1, byAirport.size());
+        assertEquals("LO381", byAirport.get(0).getNumerLotu());
+
+        // Passenger search (home & paxPanel): direct flights + layover toggle
+        ConcurrentModel paxHomeWithLayover = new ConcurrentModel();
+        homeController.home(2, 4, "2026-11-22", true, paxHomeWithLayover);
+        assertTrue(((List<?>) paxHomeWithLayover.getAttribute("wynikiLotow")).isEmpty());
+        assertFalse(((List<?>) paxHomeWithLayover.getAttribute("polaczeniaZPrzesiadka")).isEmpty());
+
+        ConcurrentModel paxHomeNoLayover = new ConcurrentModel();
+        homeController.home(2, 4, "2026-11-22", false, paxHomeNoLayover);
+        assertTrue(((List<?>) paxHomeNoLayover.getAttribute("polaczeniaZPrzesiadka")).isEmpty());
+
+        UsernamePasswordAuthenticationToken janAuth = new UsernamePasswordAuthenticationToken(
+                "jan.kowalski@example.com", "N/A", List.of(new SimpleGrantedAuthority("ROLE_PAX")));
+        ConcurrentModel paxPanelModel = new ConcurrentModel();
+        homeController.paxPanel(1, 4, "2026-11-22", true, janAuth, paxPanelModel);
+        @SuppressWarnings("unchecked")
+        List<Lot> paxDirect = (List<Lot>) paxPanelModel.getAttribute("wynikiLotow");
+        assertEquals(1, paxDirect.size());
+        assertEquals("LO381", paxDirect.get(0).getNumerLotu());
+    }
+
+    @Test
+    void aircraftRangeAndMaintenanceStatusBlockedOnAddAndEdit() {
+        Lotnisko lax = new Lotnisko();
+        lax.setKodIata("LAX");
+        lax.setKodIcao("KLAX");
+        lax.setNazwa("Los Angeles Intl");
+        lax.setMiasto("Los Angeles");
+        lax.setStrefaCzasowa("UTC-8");
+        lax.setCzyBaza("N");
+        lax.setIdKraju(1);
+        lax = lotniskoRepository.save(lax);
+
+        Trasa wawLax = new Trasa();
+        wawLax.setLotniskoOdlotu(lotniskoRepository.findById(1).orElseThrow());
+        wawLax.setLotniskoPrzylotu(lax);
+        wawLax.setKodTrasy("WAW-LAX");
+        wawLax.setDystansKm(9650);
+        wawLax.setStandardowyCzasLotu(720);
+        wawLax.setCzyAktywna("T");
+        wawLax = trasaRepository.save(wawLax);
+
+        // 1. Add flight exceeding range (Embraer 195 id=3 max 4260 km, Boeing 737 id=1 max 6570 km)
+        RedirectAttributesModelMap rangeRa = new RedirectAttributesModelMap();
+        adminController.dodajLot(
+                "LO021", wawLax.getId(), 3, "2026-12-10T10:00", null, "G10",
+                null, true, false, null, 4, false, 60, null, rangeRa);
+        assertTrue(rangeRa.getFlashAttributes().containsKey("error"));
+        assertTrue(rangeRa.getFlashAttributes().get("error").toString().contains("BLOKADA OPERACYJNA"));
+
+        // 2. Add flight with aircraft in maintenance (SP-LVB id=2, status S)
+        RedirectAttributesModelMap maintRa = new RedirectAttributesModelMap();
+        adminController.dodajLot(
+                "LO382", 2, 2, "2026-12-10T10:00", null, "G10",
+                null, true, false, null, 4, false, 60, null, maintRa);
+        assertTrue(maintRa.getFlashAttributes().containsKey("error"));
+        assertTrue(maintRa.getFlashAttributes().get("error").toString().contains("BLOKADA OPERACYJNA"));
+
+        // 3. Edit existing flight (LO381 id=2, WAW-FRA 890 km) to use SP-LVB in maintenance -> blocked
+        RedirectAttributesModelMap editMaintRa = new RedirectAttributesModelMap();
+        adminController.edytujLot(2, 2, "P", "G04", null, editMaintRa);
+        assertTrue(editMaintRa.getFlashAttributes().containsKey("error"));
+        assertEquals(3, lotRepository.findById(2).orElseThrow().getSamolot().getId());
+
+        // 4. Edit a long-haul flight (assign WAW-LAX to LO381 in test) to short-range SP-LNA (4260 km) -> blocked
+        Lot lo381 = lotRepository.findById(2).orElseThrow();
+        lo381.setTrasa(wawLax);
+        lotRepository.save(lo381);
+        RedirectAttributesModelMap editRangeRa = new RedirectAttributesModelMap();
+        adminController.edytujLot(2, 1, "P", "G04", null, editRangeRa);
+        assertTrue(editRangeRa.getFlashAttributes().containsKey("error"));
+        assertTrue(editRangeRa.getFlashAttributes().get("error").toString().contains("BLOKADA OPERACYJNA"));
+    }
+
+    @Test
+    void aircraftConcurrentFlightConflictValidation() {
+        // LO381 (id=2) uses samolot id=3 on 2026-11-22 12:00-13:55
+        // Overlapping slot -> blocked
+        RedirectAttributesModelMap overlapRa = new RedirectAttributesModelMap();
+        adminController.dodajLot(
+                "LO901", 2, 3, "2026-11-22T13:00", "2026-11-22T14:55", "G05",
+                null, false, false, null, 4, false, 60, null, overlapRa);
+        assertTrue(overlapRa.getFlashAttributes().containsKey("error"));
+        assertTrue(overlapRa.getFlashAttributes().get("error").toString().contains("KONFLIKT SAMOLOTU"));
+
+        // Within 30-min turnaround buffer (14:10 < 13:55 + 30 min) -> blocked
+        RedirectAttributesModelMap bufferRa = new RedirectAttributesModelMap();
+        adminController.dodajLot(
+                "LO902", 2, 3, "2026-11-22T14:10", "2026-11-22T16:00", "G05",
+                null, false, false, null, 4, false, 60, null, bufferRa);
+        assertTrue(bufferRa.getFlashAttributes().containsKey("error"));
+        assertTrue(bufferRa.getFlashAttributes().get("error").toString().contains("KONFLIKT SAMOLOTU"));
+
+        // >= 30 min after arrival (14:30) -> allowed
+        RedirectAttributesModelMap okRa = new RedirectAttributesModelMap();
+        adminController.dodajLot(
+                "LO903", 2, 3, "2026-11-22T14:30", "2026-11-22T16:25", "G05",
+                null, false, false, null, 4, false, 60, null, okRa);
+        assertTrue(okRa.getFlashAttributes().containsKey("success"));
+
+        // Editing LO285 (id=3, 2026-11-22 16:40-19:20, samolot 1) to use samolot 3 while LO903 is 14:30-16:25 (15 min gap < 30 min) -> blocked
+        RedirectAttributesModelMap editConflictRa = new RedirectAttributesModelMap();
+        adminController.edytujLot(3, 3, "P", "G09", null, editConflictRa);
+        assertTrue(editConflictRa.getFlashAttributes().containsKey("error"));
+        assertTrue(editConflictRa.getFlashAttributes().get("error").toString().contains("KONFLIKT SAMOLOTU"));
+    }
+
+    @Test
+    void returnFlightAutoGenerationCreatesReverseRouteAndReturnLeg() {
+        // Turnaround < 30 min -> rejected and no orphaned FRA-WAW route created
+        RedirectAttributesModelMap badBreakRa = new RedirectAttributesModelMap();
+        adminController.dodajLot(
+                "LO500", 2, 1, "2026-12-15T10:00", null, "G07",
+                null, true, false, null, 4, true, 15, null, badBreakRa);
+        assertTrue(badBreakRa.getFlashAttributes().containsKey("error"));
+        assertTrue(trasaRepository.findByLotniskoOdlotuIdAndLotniskoPrzylotuId(4, 1).isEmpty());
+
+        // Valid single flight with return (WAW-FRA id=2 -> auto-creates FRA-WAW, LO500 + LO501)
+        RedirectAttributesModelMap okRa = new RedirectAttributesModelMap();
+        adminController.dodajLot(
+                "LO500", 2, 1, "2026-12-15T10:00", null, "G07",
+                null, true, false, null, 4, true, 60, null, okRa);
+        assertTrue(okRa.getFlashAttributes().containsKey("success"));
+        assertTrue(trasaRepository.findByLotniskoOdlotuIdAndLotniskoPrzylotuId(4, 1).isPresent());
+
+        Lot outbound = lotRepository.findAll().stream()
+                .filter(l -> "LO500".equals(l.getNumerLotu()))
+                .findFirst().orElseThrow();
+        Lot inbound = lotRepository.findAll().stream()
+                .filter(l -> "LO501".equals(l.getNumerLotu()))
+                .findFirst().orElseThrow();
+
+        assertEquals(outbound.getSamolot().getId(), inbound.getSamolot().getId());
+        assertEquals("FRA-WAW", inbound.getTrasa().getKodTrasy());
+        assertEquals(outbound.getPlanowanyPrzylot().plusMinutes(60), inbound.getPlanowanyOdlot());
+
+        // Cyclic (2 Mondays over 2 weeks) + return flight -> 4 flights created
+        long beforeCyclic = lotRepository.count();
+        RedirectAttributesModelMap cyclicRetRa = new RedirectAttributesModelMap();
+        adminController.dodajLot(
+                "LO600", 2, 1, "2026-12-21T08:00", null, "G08",
+                null, true, true, List.of(1), 2, true, 60, "LO609", cyclicRetRa);
+        assertTrue(cyclicRetRa.getFlashAttributes().containsKey("success"));
+        assertEquals(beforeCyclic + 4, lotRepository.count());
+    }
+
+    @Test
+    void financialPanelComputesRevenueExpensesAndBalance() {
+        ConcurrentModel model = new ConcurrentModel();
+        String view = adminController.finanse(model);
+        assertEquals("admin/finanse", view);
+
+        // Seeded tickets: 650 + 1850 + 520 + 1920 = 4940.00
+        assertEquals(0, new BigDecimal("4940.00").compareTo((BigDecimal) model.getAttribute("przychodyBilety")));
+        // Seeded maintenance: 18500 + 95000 + 24000 = 137500.00
+        assertEquals(0, new BigDecimal("137500.00").compareTo((BigDecimal) model.getAttribute("kosztyPrzegladow")));
+        // Seeded active salaries: 28000 + 18500 + 8500 + 14000 = 69000.00
+        assertEquals(0, new BigDecimal("69000.00").compareTo((BigDecimal) model.getAttribute("kosztyWynagrodzen")));
+        // Total expenses: 206500.00; balance: -201560.00
+        assertEquals(0, new BigDecimal("206500.00").compareTo((BigDecimal) model.getAttribute("wydatkiLacznie")));
+        assertEquals(0, new BigDecimal("-201560.00").compareTo((BigDecimal) model.getAttribute("bilans")));
+    }
+
+    @Test
+    void routeDistanceAndDurationAutoCalculationWithManualFallback() {
+        int wawLhr = airlineLogicService.obliczDystansKm("WAW", "LHR").orElseThrow();
+        assertTrue(wawLhr >= 1400 && wawLhr <= 1500, "Unexpected WAW-LHR distance: " + wawLhr);
+
+        int wawLax = airlineLogicService.obliczDystansKm("WAW", "LAX").orElseThrow();
+        assertTrue(wawLax >= 9500 && wawLax <= 9800, "Unexpected WAW-LAX distance: " + wawLax);
+
+        assertTrue(airlineLogicService.obliczDystansKm("WAW", "ZZZ").isEmpty());
+
+        var est = adminController.szacujTrase(1, 3);
+        assertEquals(Boolean.TRUE, est.get("auto"));
+        assertNotNull(est.get("dystansKm"));
+
+        // FRA (4) -> LHR (3), both known -> auto distance & duration
+        RedirectAttributesModelMap autoRa = new RedirectAttributesModelMap();
+        adminController.dodajTrase(4, 3, null, autoRa);
+        assertTrue(autoRa.getFlashAttributes().containsKey("success"));
+        Trasa fraLhr = trasaRepository.findByLotniskoOdlotuIdAndLotniskoPrzylotuId(4, 3).orElseThrow();
+        assertTrue(fraLhr.getDystansKm() > 500 && fraLhr.getStandardowyCzasLotu() > 40);
+
+        // Unknown airport ZZZ -> null distance rejected, manual distance auto-calculates duration
+        Lotnisko zzz = new Lotnisko();
+        zzz.setKodIata("ZZZ");
+        zzz.setKodIcao("ZZZZ");
+        zzz.setNazwa("Test Unknown");
+        zzz.setMiasto("Testowo");
+        zzz.setStrefaCzasowa("UTC+1");
+        zzz.setCzyBaza("N");
+        zzz.setIdKraju(1);
+        zzz = lotniskoRepository.save(zzz);
+
+        RedirectAttributesModelMap missingDistRa = new RedirectAttributesModelMap();
+        adminController.dodajTrase(1, zzz.getId(), null, missingDistRa);
+        assertTrue(missingDistRa.getFlashAttributes().containsKey("error"));
+        assertTrue(trasaRepository.findByLotniskoOdlotuIdAndLotniskoPrzylotuId(1, zzz.getId()).isEmpty());
+
+        RedirectAttributesModelMap manualDistRa = new RedirectAttributesModelMap();
+        adminController.dodajTrase(1, zzz.getId(), 1000, manualDistRa);
+        assertTrue(manualDistRa.getFlashAttributes().containsKey("success"));
+        Trasa wawZzz = trasaRepository.findByLotniskoOdlotuIdAndLotniskoPrzylotuId(1, zzz.getId()).orElseThrow();
+        assertEquals(1000, wawZzz.getDystansKm());
+        assertEquals(98, wawZzz.getStandardowyCzasLotu());
     }
 }

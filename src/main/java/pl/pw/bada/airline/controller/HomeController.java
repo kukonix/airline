@@ -20,21 +20,6 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.stream.Collectors;
 
-/*TODO:
-1. Naprawic przeglady techniczne bo nie da sie zdjac samolotu z przegladu
-bo dalej sie pokazuje jako w trakcje mimo zmiany statusu na A
-2. Stestować te wszystkie funkjce m in
-- dodawanie cyklicznych lotow jak to wyglada
-- filtrowanie lotow z poziomu admina i pasazera
-- stestować blokowanie zbyt krótkiego zasięgu
-- sprawdzić jak działa walidacja dodawania samolotow do tras, typu czy blokuje
-mozliwosc wykonywania dwoch roznych lotow w tym samym czasie przez ta sama maszyne
- ewenrualnie: zrobic jeszcze panel "finansowy" wydatki, przychody linii
- ewentualnie: zrobic cos takiego ze jak samolot leci np WAW-KRK i robimy ten lot
- to żeby też jakos szybko można było zrobic powrotny lot do bazy WAW, typu po prostu wpisać
- planowany czas przerwy w KRK i wtedy od razu samogenerujący się powrót tym samym samolotem
- */
-
 @Controller
 public class HomeController {
 

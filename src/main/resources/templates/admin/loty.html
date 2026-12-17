@@ -60,25 +60,22 @@
                     <form th:action="@{/admin/loty/trasa/dodaj}" method="post" class="row g-2">
                         <div class="col-12">
                             <label class="form-label small">Lotnisko odlotu *</label>
-                            <select name="odlotId" class="form-select form-select-sm" required>
+                            <select id="trasaOdlotSelect" name="odlotId" class="form-select form-select-sm" onchange="szacujNowaTrase()" required>
                                 <option th:each="l : ${lotniska}" th:value="${l.id}" th:text="${l.miasto + ' (' + l.kodIata + ', ' + l.strefaCzasowa + ')'}"></option>
                             </select>
                         </div>
                         <div class="col-12">
                             <label class="form-label small">Lotnisko przylotu *</label>
-                            <select name="przylotId" class="form-select form-select-sm" required>
+                            <select id="trasaPrzylotSelect" name="przylotId" class="form-select form-select-sm" onchange="szacujNowaTrase()" required>
                                 <option th:each="l : ${lotniska}" th:value="${l.id}" th:text="${l.miasto + ' (' + l.kodIata + ', ' + l.strefaCzasowa + ')'}"></option>
                             </select>
                         </div>
-                        <div class="col-6">
+                        <div class="col-12">
                             <label class="form-label small">Dystans (km) *</label>
-                            <input type="number" min="50" name="dystansKm" class="form-control form-control-sm" placeholder="9650" required>
+                            <input type="number" min="1" id="trasaDystansInput" name="dystansKm" class="form-control form-control-sm" placeholder="auto" required>
                         </div>
-                        <div class="col-6">
-                            <label class="form-label small">Czas (min) *</label>
-                            <input type="number" min="20" name="czasLotuMin" class="form-control form-control-sm" placeholder="720" required>
-                        </div>
-                        <div class="col-12 mt-3">
+                        <div id="trasaAutoInfo" class="col-12 small text-muted"></div>
+                        <div class="col-12 mt-2">
                             <button type="submit" class="btn btn-primary btn-sm w-100">Utwórz trasę</button>
                         </div>
                     </form>
@@ -142,7 +139,7 @@
                             <div class="form-check form-switch">
                                 <input class="form-check-input" type="checkbox" id="cyklicznyCheck" name="cykliczny" value="true" onchange="document.getElementById('dniBox').classList.toggle('d-none', !this.checked)">
                                 <label class="form-check-label small fw-semibold" for="cyklicznyCheck">
-                                    Powtarzaj cyklicznie w wybrane dni tygodnia przez najbliższy miesiąc (4 tygodnie)
+                                    Powtarzaj cyklicznie w wybrane dni tygodnia
                                 </label>
                             </div>
                             <div id="dniBox" class="d-none mt-2 p-2 bg-light rounded border small">
@@ -155,6 +152,42 @@
                                     <label><input type="checkbox" name="dniTygodnia" value="6"> Sob</label>
                                     <label><input type="checkbox" name="dniTygodnia" value="7"> Ndz</label>
                                 </div>
+                                <div class="mt-2">
+                                    <label class="form-label small mb-1">Powtarzaj przez okres</label>
+                                    <select name="liczbaTygodni" class="form-select form-select-sm">
+                                        <option value="1">1 tydzień</option>
+                                        <option value="2">2 tygodnie</option>
+                                        <option value="4" selected>1 miesiąc (4 tygodnie)</option>
+                                        <option value="8">2 miesiące (8 tygodni)</option>
+                                        <option value="12">Kwartał (12 tygodni)</option>
+                                        <option value="26">Pół roku (26 tygodni)</option>
+                                        <option value="52">Rok (52 tygodnie)</option>
+                                    </select>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Opcja automatycznego generowania lotu powrotnego -->
+                        <div class="col-12 mt-2 pt-2 border-top">
+                            <div class="form-check form-switch">
+                                <input class="form-check-input" type="checkbox" id="generujPowrotCheck" name="generujPowrot" value="true"
+                                       onchange="document.getElementById('powrotBox').classList.toggle('d-none', !this.checked); przeliczLot();">
+                                <label class="form-check-label small fw-semibold" for="generujPowrotCheck">
+                                    Wygeneruj również lot powrotny tym samym samolotem
+                                </label>
+                            </div>
+                            <div id="powrotBox" class="d-none mt-2 p-2 bg-light rounded border small row g-2">
+                                <div class="col-md-6">
+                                    <label class="form-label small mb-1">Planowany czas przerwy w porcie docelowym (min) *</label>
+                                    <input type="number" id="czasPrzerwyInput" name="czasPrzerwyMin" min="30" value="60"
+                                           class="form-control form-control-sm" oninput="przeliczLot()">
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label small mb-1">Numer lotu powrotnego (opcjonalny)</label>
+                                    <input type="text" name="numerLotuPowrotnego" maxlength="10"
+                                           class="form-control form-control-sm text-uppercase" placeholder="np. LO022 (puste = auto)">
+                                </div>
+                                <div id="powrotPreview" class="col-12 text-muted"></div>
                             </div>
                         </div>
 
@@ -415,12 +448,55 @@
             const endDate = new Date(startDate.getTime() + (minutyLotu + roznicaStrefMin) * 60000);
 
             const pad = n => String(n).padStart(2, '0');
-            const formatted = `${endDate.getFullYear()}-${pad(endDate.getMonth() + 1)}-${pad(endDate.getDate())}T${pad(endDate.getHours())}:${pad(endDate.getMinutes())}`;
-            document.getElementById('przylotInput').value = formatted;
+            const formatIso = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+            const formatUi = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+            document.getElementById('przylotInput').value = formatIso(endDate);
+
+            const powrotPreview = document.getElementById('powrotPreview');
+            if (document.getElementById('generujPowrotCheck')?.checked && powrotPreview) {
+                const przerwaMin = Math.max(30, parseInt(document.getElementById('czasPrzerwyInput').value, 10) || 60);
+                const retStart = new Date(endDate.getTime() + przerwaMin * 60000);
+                const retEnd = new Date(retStart.getTime() + (minutyLotu - roznicaStrefMin) * 60000);
+                const kodTrasy = (trasaOpt.textContent.split(' ')[0] || '').split('-');
+                const kodPowrotu = kodTrasy.length === 2 ? `${kodTrasy[1]}-${kodTrasy[0]}` : 'powrót';
+                powrotPreview.textContent = `Podgląd powrotu (${kodPowrotu}): odlot ${formatUi(retStart)} → przylot ${formatUi(retEnd)}`;
+            }
         }
     }
 
-    window.addEventListener('DOMContentLoaded', przeliczLot);
+    async function szacujNowaTrase() {
+        const odlotId = document.getElementById('trasaOdlotSelect')?.value;
+        const przylotId = document.getElementById('trasaPrzylotSelect')?.value;
+        const dystansInput = document.getElementById('trasaDystansInput');
+        const infoBox = document.getElementById('trasaAutoInfo');
+        if (!odlotId || !przylotId || !dystansInput) return;
+
+        if (odlotId === przylotId) {
+            dystansInput.value = '';
+            infoBox.textContent = 'Wybierz dwa różne lotniska.';
+            return;
+        }
+
+        try {
+            const resp = await fetch(`/admin/loty/trasa/szacuj?odlotId=${encodeURIComponent(odlotId)}&przylotId=${encodeURIComponent(przylotId)}`);
+            if (!resp.ok) return;
+            const data = await resp.json();
+            if (data.auto) {
+                dystansInput.value = data.dystansKm;
+                infoBox.textContent = 'Dystans wyliczony automatycznie (czas wyliczy się sam).';
+            } else {
+                dystansInput.value = '';
+                infoBox.textContent = 'Nieznane lotnisko — wpisz dystans ręcznie.';
+            }
+        } catch (e) {
+            infoBox.textContent = '';
+        }
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+        przeliczLot();
+        szacujNowaTrase();
+    });
 </script>
 <script th:src="@{/webjars/bootstrap/5.3.3/js/bootstrap.bundle.min.js}"></script>
 </body>

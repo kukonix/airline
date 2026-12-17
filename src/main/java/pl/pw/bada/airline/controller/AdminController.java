@@ -15,8 +15,11 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Collectors;
 
 @Controller
 @RequestMapping("/admin")
@@ -148,12 +151,69 @@ public class AdminController {
         return "redirect:/admin/flota";
     }
 
+    private boolean czyPrzegladAktywny(PrzegladTechniczny p) {
+        return p.getDataZakonczenia() == null || "W trakcie".equalsIgnoreCase(p.getWynikInspekcji());
+    }
+
+    private LocalDate bezpiecznaDataZakonczenia(PrzegladTechniczny p) {
+        LocalDate dzis = LocalDate.now();
+        return (p.getDataRozpoczecia() != null && dzis.isBefore(p.getDataRozpoczecia()))
+                ? p.getDataRozpoczecia()
+                : dzis;
+    }
+
     @PostMapping("/flota/status/{id}")
     public String zmienStatusSamolotu(@PathVariable Integer id, @RequestParam String status, RedirectAttributes ra) {
         Samolot s = samolotRepository.findById(id).orElseThrow();
         s.setStatusTechniczny(status);
         samolotRepository.save(s);
-        ra.addFlashAttribute("success", "Zmieniono status techniczny samolotu " + s.getNumerRejestracyjny() + " na: " + status);
+
+        int zamknietePrzeglady = 0;
+        if (!"S".equalsIgnoreCase(status)) {
+            List<PrzegladTechniczny> aktywne = przegladRepository.findBySamolotId(id).stream()
+                    .filter(this::czyPrzegladAktywny)
+                    .toList();
+            if (!aktywne.isEmpty()) {
+                String wynik = "A".equalsIgnoreCase(status) ? "Pozytywny" : "Przerwany";
+                for (PrzegladTechniczny p : aktywne) {
+                    p.setDataZakonczenia(bezpiecznaDataZakonczenia(p));
+                    p.setWynikInspekcji(wynik);
+                }
+                przegladRepository.saveAll(aktywne);
+                zamknietePrzeglady = aktywne.size();
+            }
+        }
+
+        String msg = "Zmieniono status techniczny samolotu " + s.getNumerRejestracyjny() + " na: " + status;
+        if (zamknietePrzeglady > 0) {
+            msg += " (zakończono otwarte przeglądy: " + zamknietePrzeglady + ")";
+        }
+        ra.addFlashAttribute("success", msg + ".");
+        return "redirect:/admin/flota";
+    }
+
+    @PostMapping("/flota/przeglad/{id}/zakoncz")
+    public String zakonczPrzeglad(@PathVariable Integer id,
+                                  @RequestParam(defaultValue = "Pozytywny") String wynik,
+                                  RedirectAttributes ra) {
+        PrzegladTechniczny p = przegladRepository.findById(id).orElseThrow();
+        String wynikNormalizowany = "Negatywny".equalsIgnoreCase(wynik) ? "Negatywny" : "Pozytywny";
+
+        p.setDataZakonczenia(bezpiecznaDataZakonczenia(p));
+        p.setWynikInspekcji(wynikNormalizowany);
+        przegladRepository.save(p);
+
+        Samolot samolot = p.getSamolot();
+        boolean inneAktywne = przegladRepository.findBySamolotId(samolot.getId()).stream()
+                .anyMatch(this::czyPrzegladAktywny);
+        if ("Pozytywny".equals(wynikNormalizowany) && !inneAktywne) {
+            samolot.setStatusTechniczny("A");
+            samolotRepository.save(samolot);
+            ra.addFlashAttribute("success", "Zakończono przegląd #" + id + " (" + wynikNormalizowany + "). Samolot "
+                    + samolot.getNumerRejestracyjny() + " wrócił do służby (status A).");
+        } else {
+            ra.addFlashAttribute("success", "Zakończono przegląd #" + id + " z wynikiem: " + wynikNormalizowany + ".");
+        }
         return "redirect:/admin/flota";
     }
 
@@ -267,11 +327,35 @@ public class AdminController {
         return "redirect:/admin/loty";
     }
 
+    private Optional<Integer> wyznaczDystansTrasy(Lotnisko odlot, Lotnisko przylot) {
+        Optional<Trasa> powrotna = trasaRepository.findByLotniskoOdlotuIdAndLotniskoPrzylotuId(przylot.getId(), odlot.getId());
+        if (powrotna.isPresent() && powrotna.get().getDystansKm() != null) {
+            return Optional.of(powrotna.get().getDystansKm());
+        }
+        return airlineLogicService.obliczDystansKm(odlot.getKodIata(), przylot.getKodIata());
+    }
+
+    @GetMapping("/loty/trasa/szacuj")
+    @ResponseBody
+    public Map<String, Object> szacujTrase(@RequestParam Integer odlotId, @RequestParam Integer przylotId) {
+        if (odlotId == null || przylotId == null || odlotId.equals(przylotId)) {
+            return Map.of("auto", false);
+        }
+        Optional<Lotnisko> odlotOpt = lotniskoRepository.findById(odlotId);
+        Optional<Lotnisko> przylotOpt = lotniskoRepository.findById(przylotId);
+        if (odlotOpt.isEmpty() || przylotOpt.isEmpty()) {
+            return Map.of("auto", false);
+        }
+
+        Optional<Integer> dystansOpt = wyznaczDystansTrasy(odlotOpt.get(), przylotOpt.get());
+        return dystansOpt.<Map<String, Object>>map(d -> Map.of("dystansKm", d, "auto", true))
+                .orElseGet(() -> Map.of("auto", false));
+    }
+
     @PostMapping("/loty/trasa/dodaj")
     public String dodajTrase(@RequestParam Integer odlotId,
                              @RequestParam Integer przylotId,
-                             @RequestParam Integer dystansKm,
-                             @RequestParam Integer czasLotuMin,
+                             @RequestParam(required = false) Integer dystansKm,
                              RedirectAttributes ra) {
         if (odlotId.equals(przylotId)) {
             ra.addFlashAttribute("error", "Lotnisko odlotu i przylotu nie mogą być takie same.");
@@ -281,19 +365,56 @@ public class AdminController {
             Lotnisko odlot = lotniskoRepository.findById(odlotId).orElseThrow();
             Lotnisko przylot = lotniskoRepository.findById(przylotId).orElseThrow();
 
+            Integer wyliczonyDystans = dystansKm != null
+                    ? dystansKm
+                    : wyznaczDystansTrasy(odlot, przylot).orElse(null);
+            if (wyliczonyDystans == null) {
+                ra.addFlashAttribute("error", "Nie znamy współrzędnych wybranego lotniska — wpisz dystans (km) ręcznie.");
+                return "redirect:/admin/loty";
+            }
+            if (wyliczonyDystans <= 0) {
+                ra.addFlashAttribute("error", "Dystans musi być większy od zera.");
+                return "redirect:/admin/loty";
+            }
+
+            int wyliczonyCzas = airlineLogicService.obliczStandardowyCzasLotuMin(wyliczonyDystans);
+
             Trasa t = new Trasa();
             t.setLotniskoOdlotu(odlot);
             t.setLotniskoPrzylotu(przylot);
             t.setKodTrasy(odlot.getKodIata() + "-" + przylot.getKodIata());
-            t.setDystansKm(dystansKm);
-            t.setStandardowyCzasLotu(czasLotuMin);
+            t.setDystansKm(wyliczonyDystans);
+            t.setStandardowyCzasLotu(wyliczonyCzas);
             t.setCzyAktywna("T");
             trasaRepository.save(t);
-            ra.addFlashAttribute("success", "Utworzono nową trasę: " + t.getKodTrasy() + ".");
+            ra.addFlashAttribute("success", "Utworzono nową trasę: " + t.getKodTrasy()
+                    + " (" + wyliczonyDystans + " km, " + wyliczonyCzas + " min).");
         } catch (Exception e) {
             ra.addFlashAttribute("error", "Nie udało się utworzyć trasy (taki kod trasy może już istnieć).");
         }
         return "redirect:/admin/loty";
+    }
+
+    private String generujNumerLotuPowrotnego(String numerBazowy, String recznyPowrot) {
+        String wynik;
+        if (recznyPowrot != null && !recznyPowrot.isBlank()) {
+            wynik = recznyPowrot.toUpperCase().trim();
+        } else {
+            String baza = numerBazowy.toUpperCase().trim();
+            int idx = baza.length();
+            while (idx > 0 && Character.isDigit(baza.charAt(idx - 1))) {
+                idx--;
+            }
+            if (idx < baza.length()) {
+                String prefix = baza.substring(0, idx);
+                String numStr = baza.substring(idx);
+                int nextNum = Integer.parseInt(numStr) + 1;
+                wynik = prefix + String.format("%0" + numStr.length() + "d", nextNum);
+            } else {
+                wynik = baza + "R";
+            }
+        }
+        return wynik.length() > 10 ? wynik.substring(0, 10) : wynik;
     }
 
     @PostMapping("/loty/dodaj")
@@ -308,6 +429,9 @@ public class AdminController {
                            @RequestParam(defaultValue = "false") boolean cykliczny,
                            @RequestParam(required = false) List<Integer> dniTygodnia,
                            @RequestParam(defaultValue = "4") int liczbaTygodni,
+                           @RequestParam(defaultValue = "false") boolean generujPowrot,
+                           @RequestParam(defaultValue = "60") Integer czasPrzerwyMin,
+                           @RequestParam(required = false) String numerLotuPowrotnego,
                            RedirectAttributes ra) {
         try {
             Trasa trasa = trasaRepository.findById(trasaId).orElseThrow();
@@ -333,6 +457,26 @@ public class AdminController {
                     ? LocalDateTime.parse(planowanyPrzylot)
                     : obliczPrzylotZeStrefa(startOdlot, trasa, typ);
 
+            if (!wyliczonyPrzylot.isAfter(startOdlot)) {
+                ra.addFlashAttribute("error", "Planowany przylot musi być późniejszy niż planowany odlot.");
+                return "redirect:/admin/loty";
+            }
+
+            if (generujPowrot && (czasPrzerwyMin == null || czasPrzerwyMin < 30)) {
+                ra.addFlashAttribute("error", "Czas przerwy przed lotem powrotnym musi wynosić co najmniej 30 minut (bufor operacyjny).");
+                return "redirect:/admin/loty";
+            }
+
+            if (cykliczny && (dniTygodnia == null || dniTygodnia.isEmpty())) {
+                ra.addFlashAttribute("error", "Dla lotu cyklicznego wybierz co najmniej jeden dzień tygodnia.");
+                return "redirect:/admin/loty";
+            }
+
+            if (cykliczny && (liczbaTygodni < 1 || liczbaTygodni > 52)) {
+                ra.addFlashAttribute("error", "Okres powtarzania lotu cyklicznego musi wynosić od 1 do 52 tygodni.");
+                return "redirect:/admin/loty";
+            }
+
             long czasTrwaniaWKalendarzuMin = java.time.Duration.between(startOdlot, wyliczonyPrzylot).toMinutes();
             List<Pracownik> recznaZaloga = (zalogaIds != null && !zalogaIds.isEmpty())
                     ? pracownikRepository.findAllById(zalogaIds) : List.of();
@@ -340,16 +484,36 @@ public class AdminController {
 
             // 2. TWORZENIE POJEDYNCZEGO LOTU LUB SERII CYKLICZNEJ NA NAJBLIŻSZE TYGODNIE
             List<LocalDateTime> terminyOdlotow = new ArrayList<>();
-            if (cykliczny && dniTygodnia != null && !dniTygodnia.isEmpty()) {
+            if (cykliczny) {
                 LocalDate dzienStart = startOdlot.toLocalDate();
                 LocalDate dzienKoniec = dzienStart.plusWeeks(liczbaTygodni);
-                for (LocalDate d = dzienStart; !d.isAfter(dzienKoniec); d = d.plusDays(1)) {
+                for (LocalDate d = dzienStart; d.isBefore(dzienKoniec); d = d.plusDays(1)) {
                     if (dniTygodnia.contains(d.getDayOfWeek().getValue())) {
                         terminyOdlotow.add(LocalDateTime.of(d, startOdlot.toLocalTime()));
                     }
                 }
             } else {
                 terminyOdlotow.add(startOdlot);
+            }
+
+            Trasa trasaPowrotna = null;
+            String nrPowrot = null;
+            if (generujPowrot) {
+                trasaPowrotna = trasaRepository
+                        .findByLotniskoOdlotuIdAndLotniskoPrzylotuId(
+                                trasa.getLotniskoPrzylotu().getId(),
+                                trasa.getLotniskoOdlotu().getId())
+                        .orElseGet(() -> {
+                            Trasa t = new Trasa();
+                            t.setLotniskoOdlotu(trasa.getLotniskoPrzylotu());
+                            t.setLotniskoPrzylotu(trasa.getLotniskoOdlotu());
+                            t.setKodTrasy(trasa.getLotniskoPrzylotu().getKodIata() + "-" + trasa.getLotniskoOdlotu().getKodIata());
+                            t.setDystansKm(trasa.getDystansKm());
+                            t.setStandardowyCzasLotu(trasa.getStandardowyCzasLotu());
+                            t.setCzyAktywna("T");
+                            return t;
+                        });
+                nrPowrot = generujNumerLotuPowrotnego(numerLotu, numerLotuPowrotnego);
             }
 
             List<Lot> istniejaceLoty = new ArrayList<>(lotRepository.findAllWithZaloga());
@@ -388,7 +552,8 @@ public class AdminController {
                 }
 
                 Lot lot = new Lot();
-                lot.setNumerLotu(numerLotu.toUpperCase().trim());
+                String nrGlowny = numerLotu.toUpperCase().trim();
+                lot.setNumerLotu(nrGlowny.length() > 10 ? nrGlowny.substring(0, 10) : nrGlowny);
                 lot.setTrasa(trasa);
                 lot.setSamolot(samolot);
                 lot.setPlanowanyOdlot(dtOdlot);
@@ -398,12 +563,70 @@ public class AdminController {
                 lot.setZaloga(zalogaLotu);
                 doZapisu.add(lot);
                 istniejaceLoty.add(lot);
+
+                if (generujPowrot) {
+                    LocalDateTime powrotOdlot = dtPrzylot.plusMinutes(czasPrzerwyMin);
+                    LocalDateTime powrotPrzylot = obliczPrzylotZeStrefa(powrotOdlot, trasaPowrotna, typ);
+                    if (!powrotPrzylot.isAfter(powrotOdlot)) {
+                        ra.addFlashAttribute("error", "Wyliczony przylot lotu powrotnego musi być późniejszy niż odlot.");
+                        return "redirect:/admin/loty";
+                    }
+
+                    Optional<Lot> konfliktPowrot = airlineLogicService.znajdzKonfliktSamolotu(
+                            samolot.getId(), powrotOdlot, powrotPrzylot, trasaPowrotna, null, istniejaceLoty);
+                    if (konfliktPowrot.isPresent()) {
+                        Lot k = konfliktPowrot.get();
+                        ra.addFlashAttribute("error", "KONFLIKT SAMOLOTU (lot powrotny): Maszyna " + samolot.getNumerRejestracyjny()
+                                + " obsługuje w tym czasie lot " + k.getNumerLotu()
+                                + " (" + k.getPlanowanyOdlot().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")) + ").");
+                        return "redirect:/admin/loty";
+                    }
+
+                    List<Pracownik> zalogaPowrot;
+                    if (autoZaloga) {
+                        zalogaPowrot = airlineLogicService.dobierzDostepnaZaloge(
+                                typ, powrotOdlot, powrotPrzylot, trasaPowrotna, null, wszyscyPracownicy, istniejaceLoty);
+                    } else {
+                        List<String> konfliktyZalogiPowrot = airlineLogicService.sprawdzKonfliktyZalogi(
+                                recznaZaloga, powrotOdlot, powrotPrzylot, trasaPowrotna, null, istniejaceLoty);
+                        if (!konfliktyZalogiPowrot.isEmpty()) {
+                            ra.addFlashAttribute("error", "KONFLIKT ZAŁOGI (lot powrotny): " + String.join("; ", konfliktyZalogiPowrot));
+                            return "redirect:/admin/loty";
+                        }
+                        zalogaPowrot = new ArrayList<>(recznaZaloga);
+                    }
+
+                    if (!czyObsadaKompletna(zalogaPowrot, typ)) {
+                        ostrzezenieObsada = true;
+                    }
+
+                    Lot lotPowrotny = new Lot();
+                    lotPowrotny.setNumerLotu(nrPowrot);
+                    lotPowrotny.setTrasa(trasaPowrotna);
+                    lotPowrotny.setSamolot(samolot);
+                    lotPowrotny.setPlanowanyOdlot(powrotOdlot);
+                    lotPowrotny.setPlanowanyPrzylot(powrotPrzylot);
+                    lotPowrotny.setStatusLotu("P");
+                    lotPowrotny.setBramka(null);
+                    lotPowrotny.setZaloga(zalogaPowrot);
+                    doZapisu.add(lotPowrotny);
+                    istniejaceLoty.add(lotPowrotny);
+                }
             }
 
+            if (trasaPowrotna != null && trasaPowrotna.getId() == null) {
+                trasaRepository.save(trasaPowrotna);
+            }
             lotRepository.saveAll(doZapisu);
 
-            ra.addFlashAttribute("success", "Utworzono " + doZapisu.size() + " lot(ów) " + numerLotu.toUpperCase()
-                    + " na trasie " + trasa.getKodTrasy() + " (samolot: " + samolot.getNumerRejestracyjny() + ").");
+            StringBuilder msg = new StringBuilder("Utworzono " + doZapisu.size() + " lot(ów) " + numerLotu.toUpperCase());
+            if (generujPowrot) {
+                msg.append(" wraz z powrotem ").append(nrPowrot).append(" (").append(trasaPowrotna.getKodTrasy()).append(")");
+            } else {
+                msg.append(" na trasie ").append(trasa.getKodTrasy());
+            }
+            msg.append(" (samolot: ").append(samolot.getNumerRejestracyjny()).append(").");
+            ra.addFlashAttribute("success", msg.toString());
             if (ostrzezenieObsada) {
                 ra.addFlashAttribute("warning", "Uwaga: co najmniej jeden lot ma niepełny skład załogi (wymagane min. "
                         + typ.getWymaganaZaloga() + " os. oraz Kapitan).");
@@ -423,6 +646,21 @@ public class AdminController {
                             RedirectAttributes ra) {
         Lot lot = lotRepository.findById(id).orElseThrow();
         Samolot samolot = samolotRepository.findById(samolotId).orElseThrow();
+        TypSamolotu typ = samolot.getTypSamolotu();
+
+        if (!"L".equalsIgnoreCase(statusLotu)
+                && ("S".equalsIgnoreCase(samolot.getStatusTechniczny()) || "W".equalsIgnoreCase(samolot.getStatusTechniczny()))) {
+            ra.addFlashAttribute("error", "BLOKADA OPERACYJNA: Samolot " + samolot.getNumerRejestracyjny()
+                    + " jest obecnie w serwisie lub wycofany (status " + samolot.getStatusTechniczny() + ").");
+            return "redirect:/admin/loty";
+        }
+
+        if (typ.getZasiegKm() != null && lot.getTrasa().getDystansKm() > typ.getZasiegKm()) {
+            ra.addFlashAttribute("error", "BLOKADA OPERACYJNA: Samolot " + typ.getProducent() + " " + typ.getModel()
+                    + " (" + samolot.getNumerRejestracyjny() + ") ma maksymalny zasięg " + typ.getZasiegKm()
+                    + " km, a trasa " + lot.getTrasa().getKodTrasy() + " liczy " + lot.getTrasa().getDystansKm() + " km!");
+            return "redirect:/admin/loty";
+        }
 
         Optional<Lot> konfliktSamolot = airlineLogicService.znajdzKonfliktSamolotu(
                 samolot.getId(), lot.getPlanowanyOdlot(), lot.getPlanowanyPrzylot(),
@@ -716,6 +954,86 @@ public class AdminController {
             ra.addFlashAttribute("error", "Błąd dodawania pracownika: " + e.getMessage());
         }
         return "redirect:/admin/zaloga";
+    }
+
+    public record PodsumowanieFinansoweLotu(Lot lot, long liczbaBiletow, BigDecimal przychod) {}
+
+    public record AktywnyEtat(Pracownik pracownik, String stanowisko, BigDecimal wynagrodzenie) {}
+
+    @GetMapping("/finanse")
+    public String finanse(Model model) {
+        List<Bilet> bilety = biletRepository.findAll();
+        List<PrzegladTechniczny> przeglady = przegladRepository.findAll();
+        List<Pracownik> pracownicy = pracownikRepository.findAll();
+
+        BigDecimal przychodyBilety = bilety.stream()
+                .map(Bilet::getCena)
+                .filter(c -> c != null)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+
+        BigDecimal przychodyBusiness = bilety.stream()
+                .filter(b -> b.getKlasaPodrozy() != null && "Business".equalsIgnoreCase(b.getKlasaPodrozy().getNazwa()))
+                .map(Bilet::getCena)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+
+        BigDecimal przychodyEconomy = przychodyBilety.subtract(przychodyBusiness);
+
+        Map<Lot, List<Bilet>> biletyWgLotow = bilety.stream()
+                .filter(b -> b.getLot() != null)
+                .collect(Collectors.groupingBy(Bilet::getLot));
+
+        List<PodsumowanieFinansoweLotu> przychodyWgLotow = biletyWgLotow.entrySet().stream()
+                .map(e -> new PodsumowanieFinansoweLotu(
+                        e.getKey(),
+                        e.getValue().size(),
+                        e.getValue().stream().map(Bilet::getCena).reduce(BigDecimal.ZERO, BigDecimal::add)))
+                .sorted(Comparator.comparing(PodsumowanieFinansoweLotu::przychod).reversed())
+                .toList();
+
+        BigDecimal kosztyPrzegladow = przeglady.stream()
+                .map(PrzegladTechniczny::getKoszt)
+                .filter(k -> k != null)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+
+        BigDecimal kosztyPrzegladowWTrakcie = przeglady.stream()
+                .filter(this::czyPrzegladAktywny)
+                .map(PrzegladTechniczny::getKoszt)
+                .filter(k -> k != null)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+
+        BigDecimal kosztyPrzegladowZakonczone = kosztyPrzegladow.subtract(kosztyPrzegladowWTrakcie);
+
+        List<AktywnyEtat> aktywneEtaty = new ArrayList<>();
+        for (Pracownik p : pracownicy) {
+            for (Zatrudnienie z : p.getZatrudnienia()) {
+                if (z.getDataDo() == null && z.getStanowisko() != null && z.getStanowisko().getWynagrodzenie() != null) {
+                    aktywneEtaty.add(new AktywnyEtat(p, z.getStanowisko().getNazwa(), z.getStanowisko().getWynagrodzenie()));
+                }
+            }
+        }
+        aktywneEtaty.sort(Comparator.comparing(AktywnyEtat::wynagrodzenie).reversed());
+
+        BigDecimal kosztyWynagrodzen = aktywneEtaty.stream()
+                .map(AktywnyEtat::wynagrodzenie)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+
+        BigDecimal wydatkiLacznie = kosztyPrzegladow.add(kosztyWynagrodzen);
+        BigDecimal bilans = przychodyBilety.subtract(wydatkiLacznie);
+
+        model.addAttribute("liczbaBiletow", bilety.size());
+        model.addAttribute("przychodyBilety", przychodyBilety);
+        model.addAttribute("przychodyEconomy", przychodyEconomy);
+        model.addAttribute("przychodyBusiness", przychodyBusiness);
+        model.addAttribute("przychodyWgLotow", przychodyWgLotow);
+        model.addAttribute("przeglady", przeglady);
+        model.addAttribute("kosztyPrzegladow", kosztyPrzegladow);
+        model.addAttribute("kosztyPrzegladowZakonczone", kosztyPrzegladowZakonczone);
+        model.addAttribute("kosztyPrzegladowWTrakcie", kosztyPrzegladowWTrakcie);
+        model.addAttribute("aktywneEtaty", aktywneEtaty);
+        model.addAttribute("kosztyWynagrodzen", kosztyWynagrodzen);
+        model.addAttribute("wydatkiLacznie", wydatkiLacznie);
+        model.addAttribute("bilans", bilans);
+        return "admin/finanse";
     }
 
     @PostMapping("/zaloga/usun/{id}")

@@ -13,6 +13,8 @@ import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 
 @Service
@@ -22,6 +24,60 @@ public class AirlineLogicService {
     private static final int MIN_PRZESIADKA_MIN = 45;
     private static final int MAX_PRZESIADKA_MIN = 24 * 60;
     private static final DateTimeFormatter FORMATTER = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
+
+    // shortcut: static coordinates for ~50 common IATA airports, replace with DB lat/lon columns or OurAirports CSV if full global coverage is needed
+    private static final Map<String, double[]> WSPOLRZEDNE_LOTNISK = Map.ofEntries(
+            Map.entry("WAW", new double[]{52.1657, 20.9671}),
+            Map.entry("WMI", new double[]{52.4511, 20.6518}),
+            Map.entry("KRK", new double[]{50.0777, 19.7848}),
+            Map.entry("GDN", new double[]{54.3776, 18.4662}),
+            Map.entry("KTW", new double[]{50.4743, 19.0800}),
+            Map.entry("WRO", new double[]{51.1027, 16.8858}),
+            Map.entry("POZ", new double[]{52.4210, 16.8263}),
+            Map.entry("RZE", new double[]{50.1100, 22.0190}),
+            Map.entry("SZZ", new double[]{53.5847, 14.9022}),
+            Map.entry("BZG", new double[]{53.0968, 17.9777}),
+            Map.entry("LUZ", new double[]{51.2403, 22.7136}),
+            Map.entry("LHR", new double[]{51.4700, -0.4543}),
+            Map.entry("LGW", new double[]{51.1537, -0.1821}),
+            Map.entry("STN", new double[]{51.8850, 0.2350}),
+            Map.entry("FRA", new double[]{50.0379, 8.5622}),
+            Map.entry("MUC", new double[]{48.3537, 11.7750}),
+            Map.entry("BER", new double[]{52.3667, 13.5033}),
+            Map.entry("CDG", new double[]{49.0097, 2.5479}),
+            Map.entry("ORY", new double[]{48.7262, 2.3652}),
+            Map.entry("AMS", new double[]{52.3105, 4.7683}),
+            Map.entry("MAD", new double[]{40.4983, -3.5676}),
+            Map.entry("BCN", new double[]{41.2974, 2.0833}),
+            Map.entry("FCO", new double[]{41.8003, 12.2389}),
+            Map.entry("MXP", new double[]{45.6301, 8.7231}),
+            Map.entry("VIE", new double[]{48.1103, 16.5697}),
+            Map.entry("PRG", new double[]{50.1008, 14.2600}),
+            Map.entry("ZRH", new double[]{47.4582, 8.5555}),
+            Map.entry("CPH", new double[]{55.6180, 12.6508}),
+            Map.entry("ARN", new double[]{59.6498, 17.9238}),
+            Map.entry("OSL", new double[]{60.1976, 11.1004}),
+            Map.entry("HEL", new double[]{60.3172, 24.9633}),
+            Map.entry("DUB", new double[]{53.4264, -6.2499}),
+            Map.entry("LIS", new double[]{38.7756, -9.1354}),
+            Map.entry("ATH", new double[]{37.9364, 23.9445}),
+            Map.entry("IST", new double[]{41.2753, 28.7519}),
+            Map.entry("DXB", new double[]{25.2532, 55.3657}),
+            Map.entry("DOH", new double[]{25.2731, 51.6081}),
+            Map.entry("JFK", new double[]{40.6413, -73.7781}),
+            Map.entry("EWR", new double[]{40.6895, -74.1745}),
+            Map.entry("ORD", new double[]{41.9742, -87.9073}),
+            Map.entry("LAX", new double[]{33.9416, -118.4085}),
+            Map.entry("SFO", new double[]{37.6213, -122.3790}),
+            Map.entry("MIA", new double[]{25.7959, -80.2870}),
+            Map.entry("YYZ", new double[]{43.6777, -79.6248}),
+            Map.entry("NRT", new double[]{35.7720, 140.3929}),
+            Map.entry("HND", new double[]{35.5494, 139.7798}),
+            Map.entry("ICN", new double[]{37.4602, 126.4407}),
+            Map.entry("SIN", new double[]{1.3644, 103.9915}),
+            Map.entry("BKK", new double[]{13.6900, 100.7501}),
+            Map.entry("SYD", new double[]{-33.9399, 151.1753})
+    );
 
     public record RzadMiejsc(int numerRzedu, String klasaNazwa, Integer klasaId, List<String> lewaStrona, List<String> prawaStrona) {}
 
@@ -87,6 +143,25 @@ public class AirlineLogicService {
         return Math.round(base * 100.0) / 100.0;
     }
 
+    public Optional<Integer> obliczDystansKm(String iataOdlot, String iataPrzylot) {
+        if (iataOdlot == null || iataPrzylot == null) return Optional.empty();
+        double[] p1 = WSPOLRZEDNE_LOTNISK.get(iataOdlot.trim().toUpperCase());
+        double[] p2 = WSPOLRZEDNE_LOTNISK.get(iataPrzylot.trim().toUpperCase());
+        if (p1 == null || p2 == null) return Optional.empty();
+
+        double dLat = Math.toRadians(p2[0] - p1[0]);
+        double dLon = Math.toRadians(p2[1] - p1[1]);
+        double a = Math.sin(dLat / 2) * Math.sin(dLat / 2)
+                + Math.cos(Math.toRadians(p1[0])) * Math.cos(Math.toRadians(p2[0]))
+                * Math.sin(dLon / 2) * Math.sin(dLon / 2);
+        double c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+        return Optional.of(Math.max(1, (int) Math.round(6371.0 * c)));
+    }
+
+    public int obliczStandardowyCzasLotuMin(int dystansKm) {
+        return Math.max(20, (int) Math.round((dystansKm / 820.0) * 60.0) + 25);
+    }
+
     public int parsujOffsetUtc(String strefa) {
         if (strefa == null || strefa.isBlank()) return 0;
         String clean = strefa.toUpperCase().replace("UTC", "").replace("GMT", "").trim();
@@ -123,7 +198,7 @@ public class AirlineLogicService {
         String sOdlot = trasa.getLotniskoOdlotu().getStrefaCzasowa();
         String sPrzylot = trasa.getLotniskoPrzylotu().getStrefaCzasowa();
         return wszystkieLoty.stream()
-                .filter(l -> wykluczonyLotId == null || !l.getId().equals(wykluczonyLotId))
+                .filter(l -> !Objects.equals(l.getId(), wykluczonyLotId))
                 .filter(l -> !"L".equalsIgnoreCase(l.getStatusLotu()))
                 .filter(l -> l.getSamolot() != null && l.getSamolot().getId().equals(samolotId))
                 .filter(l -> czyLotyKoliduja(
@@ -149,7 +224,7 @@ public class AirlineLogicService {
 
         for (Pracownik k : kandydaci) {
             for (Lot l : wszystkieLoty) {
-                if (wykluczonyLotId != null && l.getId().equals(wykluczonyLotId)) continue;
+                if (Objects.equals(l.getId(), wykluczonyLotId)) continue;
                 if ("L".equalsIgnoreCase(l.getStatusLotu())) continue;
                 boolean przypisany = l.getZaloga().stream().anyMatch(z -> z.getId().equals(k.getId()));
                 if (!przypisany) continue;

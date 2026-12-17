@@ -210,9 +210,11 @@
           <th>Samolot</th>
           <th>Typ przeglądu</th>
           <th>Data rozpoczęcia</th>
+          <th>Data zakończenia</th>
           <th>Koszt</th>
           <th>Status / Wynik</th>
           <th>Opis</th>
+          <th class="text-end">Akcje</th>
         </tr>
         </thead>
         <tbody>
@@ -220,9 +222,25 @@
           <td class="fw-bold" th:text="${p.samolot.numerRejestracyjny}">SP-LVA</td>
           <td th:text="${p.typPrzegladu.nazwa}">Przeglad A-check</td>
           <td th:text="${p.dataRozpoczecia}">2026-10-01</td>
+          <td th:text="${p.dataZakonczenia != null ? p.dataZakonczenia : '—'}">—</td>
           <td th:text="${p.koszt + ' PLN'}">18500.00 PLN</td>
-          <td><span class="badge bg-info text-dark" th:text="${p.wynikInspekcji}">W trakcie</span></td>
+          <td>
+            <span class="badge"
+                  th:classappend="${#strings.equalsIgnoreCase(p.wynikInspekcji, 'W trakcie')} ? 'bg-warning text-dark' : (${#strings.equalsIgnoreCase(p.wynikInspekcji, 'Pozytywny')} ? 'bg-success' : 'bg-danger')"
+                  th:text="${p.wynikInspekcji}">W trakcie</span>
+          </td>
           <td th:text="${p.opisUsterek}">—</td>
+          <td class="text-end text-nowrap">
+            <form th:if="${p.dataZakonczenia == null || #strings.equalsIgnoreCase(p.wynikInspekcji, 'W trakcie')}"
+                  th:action="@{/admin/flota/przeglad/{id}/zakoncz(id=${p.id})}" method="post" class="d-inline-flex gap-1 align-items-center">
+              <select name="wynik" class="form-select form-select-sm" style="width: 120px;">
+                <option value="Pozytywny">Pozytywny</option>
+                <option value="Negatywny">Negatywny</option>
+              </select>
+              <button type="submit" class="btn btn-success btn-sm">Zakończ</button>
+            </form>
+            <span th:unless="${p.dataZakonczenia == null || #strings.equalsIgnoreCase(p.wynikInspekcji, 'W trakcie')}" class="text-muted">—</span>
+          </td>
         </tr>
         </tbody>
       </table>
