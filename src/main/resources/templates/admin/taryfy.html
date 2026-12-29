@@ -55,17 +55,18 @@
                         </thead>
                         <tbody>
                         <tr th:each="k : ${klasy}">
-                            <form th:action="@{/admin/taryfy/klasa/{id}(id=${k.id})}" method="post">
-                                <td class="fw-bold" th:text="${k.nazwa}">Economy</td>
-                                <td><input type="number" name="bagazKg" class="form-control form-control-sm" style="width: 90px;" th:value="${k.maksymalnyBagazKg}"></td>
-                                <td>
-                                    <select name="posilek" class="form-select form-select-sm" style="width: 110px;">
-                                        <option value="T" th:selected="${k.czyPosilekWCenie == 'T'}">Tak (T)</option>
-                                        <option value="N" th:selected="${k.czyPosilekWCenie == 'N'}">Nie (N)</option>
-                                    </select>
-                                </td>
-                                <td class="text-end"><button type="submit" class="btn btn-success btn-sm">Aktualizuj</button></td>
-                            </form>
+                            <td class="fw-bold">
+                                <form th:id="'edit-klasa-' + ${k.id}" th:action="@{/admin/taryfy/klasa/{id}(id=${k.id})}" method="post" class="d-none"></form>
+                                <span th:text="${k.nazwa}">Economy</span>
+                            </td>
+                            <td><input type="number" min="0" name="bagazKg" class="form-control form-control-sm" style="width: 90px;" th:value="${k.maksymalnyBagazKg}" th:attr="form='edit-klasa-' + ${k.id}" required></td>
+                            <td>
+                                <select name="posilek" class="form-select form-select-sm" style="width: 110px;" th:attr="form='edit-klasa-' + ${k.id}">
+                                    <option value="T" th:selected="${k.czyPosilekWCenie == 'T'}">Tak (T)</option>
+                                    <option value="N" th:selected="${k.czyPosilekWCenie == 'N'}">Nie (N)</option>
+                                </select>
+                            </td>
+                            <td class="text-end"><button type="submit" class="btn btn-success btn-sm" th:attr="form='edit-klasa-' + ${k.id}">Aktualizuj</button></td>
                         </tr>
                         </tbody>
                     </table>

@@ -308,11 +308,12 @@
                                th:value="${lot.bramka}" th:attr="form='edit-lot-' + ${lot.id}">
                     </td>
                     <td>
-                        <select name="statusLotu" class="form-select form-select-sm" style="width: 135px;" th:attr="form='edit-lot-' + ${lot.id}">
+                        <select name="statusLotu" class="form-select form-select-sm" style="width: 140px;" th:attr="form='edit-lot-' + ${lot.id}">
                             <option value="P" th:selected="${lot.statusLotu == 'P'}">Planowany (P)</option>
-                            <option value="S" th:selected="${lot.statusLotu == 'S'}">W trakcie (S)</option>
+                            <option value="T" th:selected="${lot.statusLotu == 'T'}">W trakcie (T)</option>
                             <option value="L" th:selected="${lot.statusLotu == 'L'}">Wylądował (L)</option>
-                            <option value="O" th:selected="${lot.statusLotu == 'O'}">Opóźniony (O)</option>
+                            <option value="S" th:selected="${lot.statusLotu == 'S'}">Opóźniony (S)</option>
+                            <option value="O" th:selected="${lot.statusLotu == 'O'}">Odwołany (O)</option>
                         </select>
                     </td>
                     <td style="min-width: 240px;">

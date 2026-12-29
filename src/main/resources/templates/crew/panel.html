@@ -102,11 +102,12 @@
                     </td>
                     <td>
                         <form th:action="@{/crew/lot/{id}/status(id=${lot.id})}" method="post" class="d-flex gap-2 align-items-center">
-                            <select name="statusLotu" class="form-select form-select-sm" style="width: 135px;">
+                            <select name="statusLotu" class="form-select form-select-sm" style="width: 140px;">
                                 <option value="P" th:selected="${lot.statusLotu == 'P'}">Planowany (P)</option>
-                                <option value="S" th:selected="${lot.statusLotu == 'S'}">W trakcie (S)</option>
+                                <option value="T" th:selected="${lot.statusLotu == 'T'}">W trakcie (T)</option>
                                 <option value="L" th:selected="${lot.statusLotu == 'L'}">Wylądował (L)</option>
-                                <option value="O" th:selected="${lot.statusLotu == 'O'}">Opóźniony (O)</option>
+                                <option value="S" th:selected="${lot.statusLotu == 'S'}">Opóźniony (S)</option>
+                                <option value="O" th:selected="${lot.statusLotu == 'O'}">Odwołany (O)</option>
                             </select>
                             <input type="text" name="bramka" class="form-control form-control-sm text-uppercase" style="width: 70px;"
                                    placeholder="Bramka" th:value="${lot.bramka}">

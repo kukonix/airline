@@ -22,7 +22,7 @@ import java.util.Set;
 @RequestMapping("/crew")
 public class CrewController {
 
-    private static final Set<String> DOZWOLONE_STATUSY = Set.of("P", "S", "L", "O");
+    private static final Set<String> DOZWOLONE_STATUSY = Set.of("P", "T", "L", "S", "O");
 
     private final PracownikRepository pracownikRepository;
     private final LotRepository lotRepository;
@@ -53,7 +53,7 @@ public class CrewController {
         }
 
         long nadchodzaceLoty = przypisaneLoty.stream()
-                .filter(l -> !"L".equalsIgnoreCase(l.getStatusLotu()))
+                .filter(l -> !"L".equalsIgnoreCase(l.getStatusLotu()) && !"O".equalsIgnoreCase(l.getStatusLotu()))
                 .count();
         long zrealizowaneLoty = przypisaneLoty.stream()
                 .filter(l -> "L".equalsIgnoreCase(l.getStatusLotu()))

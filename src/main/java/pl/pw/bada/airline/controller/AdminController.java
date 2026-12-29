@@ -1,6 +1,7 @@
 package pl.pw.bada.airline.controller;
 
 import org.springframework.stereotype.Controller;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
@@ -19,6 +20,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 @Controller
@@ -28,6 +30,7 @@ public class AdminController {
     public static double STAWKA_BAZOWA_PLN = 350.0;
     public static double STAWKA_ZA_KM_PLN = 0.30;
     public static double MNOZNIK_BUSINESS = 2.2;
+    private static final Set<String> DOZWOLONE_STATUSY_LOTU = Set.of("P", "T", "L", "S", "O");
 
     private final SamolotRepository samolotRepository;
     private final TypSamolotuRepository typSamolotuRepository;
@@ -45,6 +48,7 @@ public class AdminController {
     private final StanowiskoRepository stanowiskoRepository;
     private final AirlineLogicService airlineLogicService;
     private final CrewValidationService crewValidationService;
+    private final TransactionTemplate transactionTemplate;
 
     public AdminController(SamolotRepository samolotRepository,
                            TypSamolotuRepository typSamolotuRepository,
@@ -61,7 +65,8 @@ public class AdminController {
                            KonfiguracjaMiejscRepository konfiguracjaMiejscRepository,
                            StanowiskoRepository stanowiskoRepository,
                            AirlineLogicService airlineLogicService,
-                           CrewValidationService crewValidationService) {
+                           CrewValidationService crewValidationService,
+                           TransactionTemplate transactionTemplate) {
         this.samolotRepository = samolotRepository;
         this.typSamolotuRepository = typSamolotuRepository;
         this.typPrzegladuRepository = typPrzegladuRepository;
@@ -78,6 +83,7 @@ public class AdminController {
         this.stanowiskoRepository = stanowiskoRepository;
         this.airlineLogicService = airlineLogicService;
         this.crewValidationService = crewValidationService;
+        this.transactionTemplate = transactionTemplate;
     }
 
     // 1. PULPIT GŁÓWNY Z KAFELKAMI
@@ -648,7 +654,14 @@ public class AdminController {
         Samolot samolot = samolotRepository.findById(samolotId).orElseThrow();
         TypSamolotu typ = samolot.getTypSamolotu();
 
-        if (!"L".equalsIgnoreCase(statusLotu)
+        String statusUpper = statusLotu == null ? "" : statusLotu.trim().toUpperCase();
+        if (!DOZWOLONE_STATUSY_LOTU.contains(statusUpper)) {
+            ra.addFlashAttribute("error", "Nieprawidłowy status lotu: " + statusLotu + ".");
+            return "redirect:/admin/loty";
+        }
+
+        boolean aktywnyLot = !"L".equals(statusUpper) && !"O".equals(statusUpper);
+        if (aktywnyLot
                 && ("S".equalsIgnoreCase(samolot.getStatusTechniczny()) || "W".equalsIgnoreCase(samolot.getStatusTechniczny()))) {
             ra.addFlashAttribute("error", "BLOKADA OPERACYJNA: Samolot " + samolot.getNumerRejestracyjny()
                     + " jest obecnie w serwisie lub wycofany (status " + samolot.getStatusTechniczny() + ").");
@@ -662,26 +675,30 @@ public class AdminController {
             return "redirect:/admin/loty";
         }
 
-        Optional<Lot> konfliktSamolot = airlineLogicService.znajdzKonfliktSamolotu(
-                samolot.getId(), lot.getPlanowanyOdlot(), lot.getPlanowanyPrzylot(),
-                lot.getTrasa(), id, lotRepository.findAllWithZaloga());
-        if (konfliktSamolot.isPresent()) {
-            ra.addFlashAttribute("error", "KONFLIKT SAMOLOTU: " + samolot.getNumerRejestracyjny()
-                    + " jest już przypisany do lotu " + konfliktSamolot.get().getNumerLotu() + " w tym samym czasie.");
-            return "redirect:/admin/loty";
+        if (aktywnyLot) {
+            Optional<Lot> konfliktSamolot = airlineLogicService.znajdzKonfliktSamolotu(
+                    samolot.getId(), lot.getPlanowanyOdlot(), lot.getPlanowanyPrzylot(),
+                    lot.getTrasa(), id, lotRepository.findAllWithZaloga());
+            if (konfliktSamolot.isPresent()) {
+                ra.addFlashAttribute("error", "KONFLIKT SAMOLOTU: " + samolot.getNumerRejestracyjny()
+                        + " jest już przypisany do lotu " + konfliktSamolot.get().getNumerLotu() + " w tym samym czasie.");
+                return "redirect:/admin/loty";
+            }
         }
 
         lot.setSamolot(samolot);
-        lot.setStatusLotu(statusLotu);
+        lot.setStatusLotu(statusUpper);
         lot.setBramka(bramka != null && !bramka.isBlank() ? bramka.toUpperCase().trim() : null);
         if (zalogaIds != null) {
             List<Pracownik> nowaZaloga = pracownikRepository.findAllById(zalogaIds);
-            List<String> konflikty = airlineLogicService.sprawdzKonfliktyZalogi(
-                    nowaZaloga, lot.getPlanowanyOdlot(), lot.getPlanowanyPrzylot(),
-                    lot.getTrasa(), id, lotRepository.findAllWithZaloga());
-            if (!konflikty.isEmpty()) {
-                ra.addFlashAttribute("error", "KONFLIKT ZAŁOGI: " + String.join("; ", konflikty));
-                return "redirect:/admin/loty";
+            if (aktywnyLot) {
+                List<String> konflikty = airlineLogicService.sprawdzKonfliktyZalogi(
+                        nowaZaloga, lot.getPlanowanyOdlot(), lot.getPlanowanyPrzylot(),
+                        lot.getTrasa(), id, lotRepository.findAllWithZaloga());
+                if (!konflikty.isEmpty()) {
+                    ra.addFlashAttribute("error", "KONFLIKT ZAŁOGI: " + String.join("; ", konflikty));
+                    return "redirect:/admin/loty";
+                }
             }
             lot.setZaloga(nowaZaloga);
         }
@@ -777,16 +794,20 @@ public class AdminController {
         Bilet bilet = biletRepository.findById(id).orElseThrow();
         String miejsceUpper = nrMiejsca.trim().toUpperCase();
 
-        // Sprawdzamy, czy docelowe miejsce nie jest już zajęte przez innego pasażera na tym samym locie
-        boolean zajetePrzezInnego = biletRepository.findByLotId(lotId).stream()
-                .anyMatch(b -> !b.getId().equals(id) && b.getNrMiejsca().equalsIgnoreCase(miejsceUpper));
-
-        if (zajetePrzezInnego) {
-            ra.addFlashAttribute("error", "Miejsce " + miejsceUpper + " jest już zajęte na wybranym locie przez innego pasażera.");
+        if (cena == null || cena.compareTo(BigDecimal.ZERO) <= 0) {
+            ra.addFlashAttribute("error", "Cena biletu musi być większa od zera.");
             return "redirect:/admin/klienci";
         }
 
-        bilet.setLot(lotRepository.findById(lotId).orElseThrow());
+        Lot docelowyLot = lotRepository.findById(lotId).orElseThrow();
+        String bladMiejsca = airlineLogicService.walidujWyborMiejsca(
+                docelowyLot, klasaId, miejsceUpper, biletRepository.findByLotId(lotId), id);
+        if (bladMiejsca != null) {
+            ra.addFlashAttribute("error", bladMiejsca);
+            return "redirect:/admin/klienci";
+        }
+
+        bilet.setLot(docelowyLot);
         bilet.setKlasaPodrozy(klasaPodrozyRepository.findById(klasaId).orElseThrow());
         bilet.setNrMiejsca(miejsceUpper);
         bilet.setCena(cena);
@@ -1038,14 +1059,19 @@ public class AdminController {
 
     @PostMapping("/zaloga/usun/{id}")
     public String usunPracownika(@PathVariable Integer id, RedirectAttributes ra) {
+        if (!lotRepository.findByZalogaIdOrderByPlanowanyOdlotAsc(id).isEmpty()) {
+            ra.addFlashAttribute("error", "Nie można usunąć pracownika, ponieważ jest przypisany do obsady lotów.");
+            return "redirect:/admin/zaloga";
+        }
         try {
-            zatrudnienieRepository.deleteAll(
-                    zatrudnienieRepository.findAll().stream().filter(z -> z.getIdPracownika().equals(id)).toList()
-            );
-            pracownikRepository.deleteById(id);
+            transactionTemplate.executeWithoutResult(status -> {
+                zatrudnienieRepository.deleteAll(zatrudnienieRepository.findByIdPracownika(id));
+                pracownikRepository.deleteById(id);
+                pracownikRepository.flush();
+            });
             ra.addFlashAttribute("success", "Usunięto pracownika z bazy kadr.");
         } catch (Exception e) {
-            ra.addFlashAttribute("error", "Nie można usunąć pracownika, ponieważ jest przypisany do obsady lotów.");
+            ra.addFlashAttribute("error", "Nie można usunąć pracownika, ponieważ jest powiązany z innymi rekordami.");
         }
         return "redirect:/admin/zaloga";
     }

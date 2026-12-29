@@ -1,5 +1,6 @@
 package pl.pw.bada.airline.controller;
 
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Controller;
@@ -17,6 +18,7 @@ import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.format.DateTimeParseException;
 import java.util.List;
 import java.util.stream.Collectors;
 
@@ -191,8 +193,8 @@ public class HomeController {
         }
 
         String status = bilet.getLot().getStatusLotu();
-        if ("L".equalsIgnoreCase(status) || "S".equalsIgnoreCase(status)) {
-            ra.addFlashAttribute("error", "Nie można zmienić miejsca ani klasy po rozpoczęciu lub zakończeniu lotu.");
+        if ("L".equalsIgnoreCase(status) || "T".equalsIgnoreCase(status) || "O".equalsIgnoreCase(status)) {
+            ra.addFlashAttribute("error", "Nie można zmienić miejsca ani klasy dla lotu w trakcie, zakończonego lub odwołanego.");
             return "redirect:/pax/panel";
         }
 
@@ -225,8 +227,8 @@ public class HomeController {
         }
 
         Lot lot = bilet.getLot();
-        if ("L".equalsIgnoreCase(lot.getStatusLotu()) || "S".equalsIgnoreCase(lot.getStatusLotu())) {
-            ra.addFlashAttribute("error", "Nie można edytować biletu na lot, który już wystartował lub wylądował.");
+        if ("L".equalsIgnoreCase(lot.getStatusLotu()) || "T".equalsIgnoreCase(lot.getStatusLotu()) || "O".equalsIgnoreCase(lot.getStatusLotu())) {
+            ra.addFlashAttribute("error", "Nie można edytować biletu na lot w trakcie, zakończony lub odwołany.");
             return "redirect:/pax/panel";
         }
 
@@ -264,8 +266,8 @@ public class HomeController {
             ra.addFlashAttribute("error", "Nie masz uprawnień do anulowania tego biletu.");
             return "redirect:/pax/panel";
         }
-        if ("L".equalsIgnoreCase(bilet.getLot().getStatusLotu())) {
-            ra.addFlashAttribute("error", "Nie można anulować biletu na lot, który już wylądował.");
+        if ("L".equalsIgnoreCase(bilet.getLot().getStatusLotu()) || "T".equalsIgnoreCase(bilet.getLot().getStatusLotu())) {
+            ra.addFlashAttribute("error", "Nie można anulować biletu na lot w trakcie lub zakończony.");
             return "redirect:/pax/panel";
         }
 
@@ -333,11 +335,21 @@ public class HomeController {
     // --- REZERWACJA I ZAKUP BILETU (DLA ZALOGOWANYCH ORAZ GOŚCI BEZ KONTA) ---
 
     @GetMapping("/rezerwacja/{lotId}")
-    public String formularzRezerwacji(@PathVariable Integer lotId, Authentication auth, Model model) {
+    public String formularzRezerwacji(@PathVariable Integer lotId, Authentication auth, RedirectAttributes ra, Model model) {
         Lot lot = lotRepository.findById(lotId)
                 .orElseThrow(() -> new IllegalArgumentException("Nie znaleziono lotu"));
 
-        List<String> zajeteMiejsca = biletRepository.findByLotId(lotId).stream()
+        if (!airlineLogicService.czyLotDostepnyDoSprzedazy(lot)) {
+            ra.addFlashAttribute("error", "Sprzedaż biletów na lot " + lot.getNumerLotu() + " jest niedostępna.");
+            return czyZalogowanyPasazer(auth) ? "redirect:/pax/panel" : "redirect:/";
+        }
+
+        przygotujModelRezerwacji(lot, auth, model);
+        return "rezerwacja";
+    }
+
+    private void przygotujModelRezerwacji(Lot lot, Authentication auth, Model model) {
+        List<String> zajeteMiejsca = biletRepository.findByLotId(lot.getId()).stream()
                 .map(Bilet::getNrMiejsca)
                 .collect(Collectors.toList());
 
@@ -347,7 +359,6 @@ public class HomeController {
         model.addAttribute("kabina", airlineLogicService.zbudujMapeKabiny(lot.getSamolot().getTypSamolotu()));
         model.addAttribute("zalogowanyPasazer", pobierzZalogowanegoPasazera(auth));
         dodajStawkiTaryfowe(model);
-        return "rezerwacja";
     }
 
     @PostMapping("/rezerwacja/{lotId}")
@@ -361,29 +372,50 @@ public class HomeController {
                            @RequestParam(required = false) String dataUrodzenia,
                            @RequestParam(required = false) String nrTelefonu,
                            Authentication auth,
+                           RedirectAttributes ra,
                            Model model) {
         Lot lot = lotRepository.findById(lotId).orElseThrow();
+        if (!airlineLogicService.czyLotDostepnyDoSprzedazy(lot)) {
+            ra.addFlashAttribute("error", "Sprzedaż biletów na lot " + lot.getNumerLotu() + " jest niedostępna.");
+            return czyZalogowanyPasazer(auth) ? "redirect:/pax/panel" : "redirect:/";
+        }
+
         String miejsceUpper = nrMiejsca.trim().toUpperCase();
 
         String bladMiejsca = walidujWyborMiejsca(lot, klasaId, miejsceUpper, null);
         if (bladMiejsca != null) {
             model.addAttribute("error", bladMiejsca);
-            return formularzRezerwacji(lotId, auth, model);
+            przygotujModelRezerwacji(lot, auth, model);
+            return "rezerwacja";
         }
 
         boolean czyZalogowany = czyZalogowanyPasazer(auth);
-        Pasazer pasazer = rozwiazPasazera(czyZalogowany, auth, imie, nazwisko, email, numerDokumentu, dataUrodzenia, nrTelefonu);
-        KlasaPodrozy klasa = klasaPodrozyRepository.findById(klasaId).orElseThrow();
+        String bladGoscia = czyZalogowany ? null : walidujDaneGoscia(imie, nazwisko, email, numerDokumentu, dataUrodzenia);
+        if (bladGoscia != null) {
+            model.addAttribute("error", bladGoscia);
+            przygotujModelRezerwacji(lot, auth, model);
+            return "rezerwacja";
+        }
 
-        Bilet bilet = new Bilet();
-        bilet.setLot(lot);
-        bilet.setPasazer(pasazer);
-        bilet.setKlasaPodrozy(klasa);
-        bilet.setNrMiejsca(miejsceUpper);
-        bilet.setCena(airlineLogicService.obliczCeneBiletu(lot.getTrasa().getDystansKm(), klasa.getNazwa()));
-        bilet.setDataZakupu(LocalDate.now());
+        Bilet zapisany;
+        try {
+            Pasazer pasazer = rozwiazPasazera(czyZalogowany, auth, imie, nazwisko, email, numerDokumentu, dataUrodzenia, nrTelefonu);
+            KlasaPodrozy klasa = klasaPodrozyRepository.findById(klasaId).orElseThrow();
 
-        Bilet zapisany = biletRepository.save(bilet);
+            Bilet bilet = new Bilet();
+            bilet.setLot(lot);
+            bilet.setPasazer(pasazer);
+            bilet.setKlasaPodrozy(klasa);
+            bilet.setNrMiejsca(miejsceUpper);
+            bilet.setCena(airlineLogicService.obliczCeneBiletu(lot.getTrasa().getDystansKm(), klasa.getNazwa()));
+            bilet.setDataZakupu(LocalDate.now());
+
+            zapisany = biletRepository.save(bilet);
+        } catch (DataIntegrityViolationException e) {
+            model.addAttribute("error", "Nie udało się zapisać rezerwacji (sprawdź unikalność numeru dokumentu oraz czy miejsce jest nadal wolne).");
+            przygotujModelRezerwacji(lot, auth, model);
+            return "rezerwacja";
+        }
 
         if (czyZalogowany) {
             return "redirect:/pax/panel?kupiono=" + zapisany.getId();
@@ -452,28 +484,41 @@ public class HomeController {
         }
 
         boolean czyZalogowany = czyZalogowanyPasazer(auth);
-        Pasazer pasazer = rozwiazPasazera(czyZalogowany, auth, imie, nazwisko, email, numerDokumentu, dataUrodzenia, nrTelefonu);
+        String bladGoscia = czyZalogowany ? null : walidujDaneGoscia(imie, nazwisko, email, numerDokumentu, dataUrodzenia);
+        if (bladGoscia != null) {
+            model.addAttribute("error", bladGoscia);
+            przygotujModelPrzesiadki(lot1, lot2, auth, model);
+            return "rezerwacja-przesiadka";
+        }
 
-        KlasaPodrozy klasa1 = klasaPodrozyRepository.findById(klasa1Id).orElseThrow();
-        KlasaPodrozy klasa2 = klasaPodrozyRepository.findById(klasa2Id).orElseThrow();
+        try {
+            Pasazer pasazer = rozwiazPasazera(czyZalogowany, auth, imie, nazwisko, email, numerDokumentu, dataUrodzenia, nrTelefonu);
 
-        Bilet b1 = new Bilet();
-        b1.setLot(lot1);
-        b1.setPasazer(pasazer);
-        b1.setKlasaPodrozy(klasa1);
-        b1.setNrMiejsca(m1);
-        b1.setCena(airlineLogicService.obliczCeneBiletu(lot1.getTrasa().getDystansKm(), klasa1.getNazwa()));
-        b1.setDataZakupu(LocalDate.now());
-        biletRepository.save(b1);
+            KlasaPodrozy klasa1 = klasaPodrozyRepository.findById(klasa1Id).orElseThrow();
+            KlasaPodrozy klasa2 = klasaPodrozyRepository.findById(klasa2Id).orElseThrow();
 
-        Bilet b2 = new Bilet();
-        b2.setLot(lot2);
-        b2.setPasazer(pasazer);
-        b2.setKlasaPodrozy(klasa2);
-        b2.setNrMiejsca(m2);
-        b2.setCena(airlineLogicService.obliczCeneBiletu(lot2.getTrasa().getDystansKm(), klasa2.getNazwa()));
-        b2.setDataZakupu(LocalDate.now());
-        biletRepository.save(b2);
+            Bilet b1 = new Bilet();
+            b1.setLot(lot1);
+            b1.setPasazer(pasazer);
+            b1.setKlasaPodrozy(klasa1);
+            b1.setNrMiejsca(m1);
+            b1.setCena(airlineLogicService.obliczCeneBiletu(lot1.getTrasa().getDystansKm(), klasa1.getNazwa()));
+            b1.setDataZakupu(LocalDate.now());
+            biletRepository.save(b1);
+
+            Bilet b2 = new Bilet();
+            b2.setLot(lot2);
+            b2.setPasazer(pasazer);
+            b2.setKlasaPodrozy(klasa2);
+            b2.setNrMiejsca(m2);
+            b2.setCena(airlineLogicService.obliczCeneBiletu(lot2.getTrasa().getDystansKm(), klasa2.getNazwa()));
+            b2.setDataZakupu(LocalDate.now());
+            biletRepository.save(b2);
+        } catch (DataIntegrityViolationException e) {
+            model.addAttribute("error", "Nie udało się zapisać rezerwacji (sprawdź unikalność numeru dokumentu oraz dostępność wybranych miejsc).");
+            przygotujModelPrzesiadki(lot1, lot2, auth, model);
+            return "rezerwacja-przesiadka";
+        }
 
         if (czyZalogowany) {
             return "redirect:/pax/panel?kupionoPrzesiadka=true";
@@ -496,25 +541,30 @@ public class HomeController {
     }
 
     private String walidujWyborMiejsca(Lot lot, Integer klasaId, String miejsceUpper, Integer wykluczonyBiletId) {
-        List<RzadMiejsc> kabina = airlineLogicService.zbudujMapeKabiny(lot.getSamolot().getTypSamolotu());
-        RzadMiejsc dopasowanyRzad = kabina.stream()
-                .filter(r -> r.lewaStrona().contains(miejsceUpper) || r.prawaStrona().contains(miejsceUpper))
-                .findFirst()
-                .orElse(null);
+        return airlineLogicService.walidujWyborMiejsca(
+                lot, klasaId, miejsceUpper, biletRepository.findByLotId(lot.getId()), wykluczonyBiletId);
+    }
 
-        if (dopasowanyRzad == null) {
-            return "Miejsce " + miejsceUpper + " nie istnieje w samolocie "
-                    + lot.getSamolot().getTypSamolotu().getProducent() + " " + lot.getSamolot().getTypSamolotu().getModel() + ".";
+    private String walidujDaneGoscia(String imie, String nazwisko, String email, String numerDokumentu, String dataUrodzenia) {
+        if (imie == null || imie.isBlank() || nazwisko == null || nazwisko.isBlank()
+                || email == null || email.isBlank() || numerDokumentu == null || numerDokumentu.isBlank()
+                || dataUrodzenia == null || dataUrodzenia.isBlank()) {
+            return "Uzupełnij wszystkie wymagane dane pasażera.";
         }
-        if (!dopasowanyRzad.klasaId().equals(klasaId)) {
-            return "Miejsce " + miejsceUpper + " należy do strefy " + dopasowanyRzad.klasaNazwa()
-                    + ". Wybierz fotel z odpowiedniej strefy lub zmień klasę podróży.";
+        try {
+            LocalDate dob = LocalDate.parse(dataUrodzenia.trim());
+            if (dob.isAfter(LocalDate.now())) {
+                return "Data urodzenia nie może być z przyszłości.";
+            }
+        } catch (DateTimeParseException e) {
+            return "Nieprawidłowy format daty urodzenia.";
         }
-        boolean zajete = biletRepository.findByLotId(lot.getId()).stream()
-                .anyMatch(b -> (wykluczonyBiletId == null || !b.getId().equals(wykluczonyBiletId))
-                        && b.getNrMiejsca().equalsIgnoreCase(miejsceUpper));
-        if (zajete) {
-            return "Miejsce " + miejsceUpper + " jest już zajęte w tym locie. Wybierz inny fotel.";
+        String trimmedEmail = email.trim();
+        boolean kontoIstnieje = pasazerRepository.findByEmail(trimmedEmail)
+                .filter(p -> p.getHaslo() != null || "jan.kowalski@example.com".equalsIgnoreCase(p.getEmail()))
+                .isPresent();
+        if (kontoIstnieje) {
+            return "Na ten adres e-mail istnieje już zarejestrowane konto — zaloguj się, aby kupić bilet.";
         }
         return null;
     }
@@ -539,7 +589,8 @@ public class HomeController {
         if (czyZalogowany) {
             return pasazerRepository.findByEmail(auth.getName()).orElseThrow();
         }
-        return pasazerRepository.findByEmail(email).orElseGet(() -> {
+        String trimmedEmail = email.trim();
+        return pasazerRepository.findByEmail(trimmedEmail).orElseGet(() -> {
             Adres adresGoscia = new Adres();
             adresGoscia.setUlica("Rezerwacja online");
             adresGoscia.setNumerDomu("1");
@@ -548,11 +599,11 @@ public class HomeController {
             adresGoscia.setIdKraju(1);
 
             Pasazer nowyGosc = new Pasazer();
-            nowyGosc.setImie(imie);
-            nowyGosc.setNazwisko(nazwisko);
-            nowyGosc.setEmail(email);
-            nowyGosc.setNumerDokumentu(numerDokumentu);
-            nowyGosc.setDataUrodzenia(LocalDate.parse(dataUrodzenia));
+            nowyGosc.setImie(imie.trim());
+            nowyGosc.setNazwisko(nazwisko.trim());
+            nowyGosc.setEmail(trimmedEmail);
+            nowyGosc.setNumerDokumentu(numerDokumentu.trim());
+            nowyGosc.setDataUrodzenia(LocalDate.parse(dataUrodzenia.trim()));
             nowyGosc.setNrTelefonu(nrTelefonu);
             nowyGosc.setAdres(adresGoscia);
             return pasazerRepository.save(nowyGosc);

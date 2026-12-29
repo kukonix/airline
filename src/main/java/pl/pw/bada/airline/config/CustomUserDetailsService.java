@@ -16,14 +16,18 @@ public class CustomUserDetailsService implements UserDetailsService {
 
     private final PasazerRepository pasazerRepository;
     private final PracownikRepository pracownikRepository;
-    private final PasswordEncoder passwordEncoder;
+    private final String adminPasswordHash;
+    private final String janDefaultPasswordHash;
+    private final String crewDefaultPasswordHash;
 
     public CustomUserDetailsService(PasazerRepository pasazerRepository,
                                     PracownikRepository pracownikRepository,
                                     PasswordEncoder passwordEncoder) {
         this.pasazerRepository = pasazerRepository;
         this.pracownikRepository = pracownikRepository;
-        this.passwordEncoder = passwordEncoder;
+        this.adminPasswordHash = passwordEncoder.encode("admin");
+        this.janDefaultPasswordHash = passwordEncoder.encode("pasazer123");
+        this.crewDefaultPasswordHash = passwordEncoder.encode("zaloga123");
     }
 
     @Override
@@ -34,16 +38,20 @@ public class CustomUserDetailsService implements UserDetailsService {
         if ("admin".equalsIgnoreCase(trimmed)) {
             return User.builder()
                     .username("admin")
-                    .password(passwordEncoder.encode("admin"))
+                    .password(adminPasswordHash)
                     .roles("ADMIN")
                     .build();
         }
 
-        // Konto testowe z data.sql
+        // Konto testowe z data.sql (szanuje zmianę hasła w bazie)
         if ("jan.kowalski@example.com".equalsIgnoreCase(trimmed)) {
+            String janPassword = pasazerRepository.findByEmail(trimmed)
+                    .map(Pasazer::getHaslo)
+                    .filter(h -> h != null && !h.isBlank())
+                    .orElse(janDefaultPasswordHash);
             return User.builder()
                     .username("jan.kowalski@example.com")
-                    .password(passwordEncoder.encode("pasazer123"))
+                    .password(janPassword)
                     .roles("PAX")
                     .build();
         }
@@ -69,7 +77,7 @@ public class CustomUserDetailsService implements UserDetailsService {
             if (principalId != null) {
                 return User.builder()
                         .username(principalId)
-                        .password(passwordEncoder.encode("zaloga123"))
+                        .password(crewDefaultPasswordHash)
                         .roles("CREW")
                         .build();
             }

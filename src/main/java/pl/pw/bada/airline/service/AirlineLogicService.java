@@ -97,37 +97,84 @@ public class AirlineLogicService {
 
     public List<RzadMiejsc> zbudujMapeKabiny(TypSamolotu typ) {
         List<KonfiguracjaMiejsc> konfigi = konfiguracjaMiejscRepository.findByIdTypu(typ.getId());
-        int miejscaBusiness = konfigi.stream().filter(k -> k.getIdKlasy() == 2).mapToInt(KonfiguracjaMiejsc::getLiczbaMiejsc).findFirst().orElse(12);
-        int miejscaEconomy = konfigi.stream().filter(k -> k.getIdKlasy() == 1).mapToInt(KonfiguracjaMiejsc::getLiczbaMiejsc).findFirst().orElse(100);
+        int miejscaBusiness = konfigi.stream()
+                .filter(k -> k.getIdKlasy() == 2)
+                .mapToInt(KonfiguracjaMiejsc::getLiczbaMiejsc)
+                .findFirst()
+                .orElse(konfigi.isEmpty() ? 12 : 0);
+        int miejscaEconomy = konfigi.stream()
+                .filter(k -> k.getIdKlasy() == 1)
+                .mapToInt(KonfiguracjaMiejsc::getLiczbaMiejsc)
+                .findFirst()
+                .orElse(konfigi.isEmpty() ? 100 : 0);
 
-        // Embraer (i mniejsze regionalne) -> układ 2-2 (A B | C D), Boeing/Airbus -> układ 3-3 (A B C | D E F)
-        boolean szerokokatlub3x3 = typ.getModel().contains("737") || typ.getModel().contains("320") || typ.getModel().contains("321");
-        List<String> lewaKolumny = szerokokatlub3x3 ? List.of("A", "B", "C") : List.of("A", "B");
-        List<String> prawaKolumny = szerokokatlub3x3 ? List.of("D", "E", "F") : List.of("C", "D");
-        int miejscWRzedzie = lewaKolumny.size() + prawaKolumny.size();
-
-        int rzedyBusiness = (int) Math.ceil((double) miejscaBusiness / miejscWRzedzie);
-        int rzedyEconomy = (int) Math.ceil((double) miejscaEconomy / miejscWRzedzie);
+        boolean uklad3x3 = (miejscaBusiness + miejscaEconomy) >= 130;
+        List<String> lewaKolumny = uklad3x3 ? List.of("A", "B", "C") : List.of("A", "B");
+        List<String> prawaKolumny = uklad3x3 ? List.of("D", "E", "F") : List.of("C", "D");
 
         List<RzadMiejsc> kabina = new ArrayList<>();
         int nrRzedu = 1;
-        for (int i = 0; i < rzedyBusiness; i++, nrRzedu++) {
-            String prefix = String.format("%02d", nrRzedu);
-            kabina.add(new RzadMiejsc(
-                    nrRzedu, "Business", 2,
-                    lewaKolumny.stream().map(c -> prefix + c).toList(),
-                    prawaKolumny.stream().map(c -> prefix + c).toList()
-            ));
-        }
-        for (int i = 0; i < rzedyEconomy; i++, nrRzedu++) {
-            String prefix = String.format("%02d", nrRzedu);
-            kabina.add(new RzadMiejsc(
-                    nrRzedu, "Economy", 1,
-                    lewaKolumny.stream().map(c -> prefix + c).toList(),
-                    prawaKolumny.stream().map(c -> prefix + c).toList()
-            ));
-        }
+        nrRzedu = dodajRzedyKlasy(kabina, nrRzedu, "Business", 2, miejscaBusiness, lewaKolumny, prawaKolumny);
+        dodajRzedyKlasy(kabina, nrRzedu, "Economy", 1, miejscaEconomy, lewaKolumny, prawaKolumny);
         return kabina;
+    }
+
+    private int dodajRzedyKlasy(List<RzadMiejsc> kabina,
+                                int startRzad,
+                                String nazwaKlasy,
+                                Integer klasaId,
+                                int liczbaMiejsc,
+                                List<String> lewaKolumny,
+                                List<String> prawaKolumny) {
+        int miejscWRzedzie = lewaKolumny.size() + prawaKolumny.size();
+        int pozostalo = Math.max(0, liczbaMiejsc);
+        int nrRzedu = startRzad;
+        while (pozostalo > 0) {
+            int wRzedzie = Math.min(pozostalo, miejscWRzedzie);
+            int ileLewa = Math.min(wRzedzie, lewaKolumny.size());
+            int ilePrawa = wRzedzie - ileLewa;
+            String prefix = String.format("%02d", nrRzedu);
+            kabina.add(new RzadMiejsc(
+                    nrRzedu, nazwaKlasy, klasaId,
+                    lewaKolumny.subList(0, ileLewa).stream().map(c -> prefix + c).toList(),
+                    prawaKolumny.subList(0, ilePrawa).stream().map(c -> prefix + c).toList()
+            ));
+            pozostalo -= wRzedzie;
+            nrRzedu++;
+        }
+        return nrRzedu;
+    }
+
+    public boolean czyLotDostepnyDoSprzedazy(Lot lot) {
+        return lot != null && ("P".equalsIgnoreCase(lot.getStatusLotu()) || "S".equalsIgnoreCase(lot.getStatusLotu()));
+    }
+
+    public String walidujWyborMiejsca(Lot lot,
+                                      Integer klasaId,
+                                      String miejsceUpper,
+                                      List<Bilet> biletyLotu,
+                                      Integer wykluczonyBiletId) {
+        List<RzadMiejsc> kabina = zbudujMapeKabiny(lot.getSamolot().getTypSamolotu());
+        RzadMiejsc dopasowanyRzad = kabina.stream()
+                .filter(r -> r.lewaStrona().contains(miejsceUpper) || r.prawaStrona().contains(miejsceUpper))
+                .findFirst()
+                .orElse(null);
+
+        if (dopasowanyRzad == null) {
+            return "Miejsce " + miejsceUpper + " nie istnieje w samolocie "
+                    + lot.getSamolot().getTypSamolotu().getProducent() + " " + lot.getSamolot().getTypSamolotu().getModel() + ".";
+        }
+        if (!dopasowanyRzad.klasaId().equals(klasaId)) {
+            return "Miejsce " + miejsceUpper + " należy do strefy " + dopasowanyRzad.klasaNazwa()
+                    + ". Wybierz fotel z odpowiedniej strefy lub zmień klasę podróży.";
+        }
+        boolean zajete = biletyLotu.stream()
+                .anyMatch(b -> (wykluczonyBiletId == null || !b.getId().equals(wykluczonyBiletId))
+                        && b.getNrMiejsca().equalsIgnoreCase(miejsceUpper));
+        if (zajete) {
+            return "Miejsce " + miejsceUpper + " jest już zajęte w tym locie. Wybierz inny fotel.";
+        }
+        return null;
     }
 
     public BigDecimal obliczCeneBiletu(int dystansKm, String nazwaKlasy) {
@@ -199,7 +246,7 @@ public class AirlineLogicService {
         String sPrzylot = trasa.getLotniskoPrzylotu().getStrefaCzasowa();
         return wszystkieLoty.stream()
                 .filter(l -> !Objects.equals(l.getId(), wykluczonyLotId))
-                .filter(l -> !"L".equalsIgnoreCase(l.getStatusLotu()))
+                .filter(l -> !"L".equalsIgnoreCase(l.getStatusLotu()) && !"O".equalsIgnoreCase(l.getStatusLotu()))
                 .filter(l -> l.getSamolot() != null && l.getSamolot().getId().equals(samolotId))
                 .filter(l -> czyLotyKoliduja(
                         odlot, sOdlot, przylot, sPrzylot,
@@ -225,7 +272,7 @@ public class AirlineLogicService {
         for (Pracownik k : kandydaci) {
             for (Lot l : wszystkieLoty) {
                 if (Objects.equals(l.getId(), wykluczonyLotId)) continue;
-                if ("L".equalsIgnoreCase(l.getStatusLotu())) continue;
+                if ("L".equalsIgnoreCase(l.getStatusLotu()) || "O".equalsIgnoreCase(l.getStatusLotu())) continue;
                 boolean przypisany = l.getZaloga().stream().anyMatch(z -> z.getId().equals(k.getId()));
                 if (!przypisany) continue;
 
@@ -298,6 +345,7 @@ public class AirlineLogicService {
 
     public boolean czyPoprawnaPrzesiadka(Lot lot1, Lot lot2) {
         if (lot1 == null || lot2 == null || lot1.getId() == null || lot2.getId() == null) return false;
+        if (!czyLotDostepnyDoSprzedazy(lot1) || !czyLotDostepnyDoSprzedazy(lot2)) return false;
         if (lot1.getId().equals(lot2.getId())) return false;
         if (lot1.getTrasa() == null || lot2.getTrasa() == null) return false;
 
@@ -321,11 +369,13 @@ public class AirlineLogicService {
         }
 
         List<Lot> pierwszeOdcinki = wszystkieLoty.stream()
+                .filter(this::czyLotDostepnyDoSprzedazy)
                 .filter(l -> l.getTrasa().getLotniskoOdlotu().getId().equals(odlotId))
                 .filter(l -> data == null || l.getPlanowanyOdlot().toLocalDate().equals(data))
                 .toList();
 
         List<Lot> drugieOdcinki = wszystkieLoty.stream()
+                .filter(this::czyLotDostepnyDoSprzedazy)
                 .filter(l -> l.getTrasa().getLotniskoPrzylotu().getId().equals(przylotId))
                 .toList();
 

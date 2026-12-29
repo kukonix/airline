@@ -12,7 +12,8 @@ public interface LotRepository extends JpaRepository<Lot, Integer> {
 
     @Query("""
            SELECT l FROM Lot l
-           WHERE (:odlotId IS NULL OR l.trasa.lotniskoOdlotu.id = :odlotId)
+           WHERE l.statusLotu IN ('P', 'S')
+             AND (:odlotId IS NULL OR l.trasa.lotniskoOdlotu.id = :odlotId)
              AND (:przylotId IS NULL OR l.trasa.lotniskoPrzylotu.id = :przylotId)
              AND (:dataOd IS NULL OR l.planowanyOdlot >= :dataOd)
              AND (:dataDo IS NULL OR l.planowanyOdlot < :dataDo)

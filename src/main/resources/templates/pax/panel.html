@@ -128,8 +128,8 @@
                         <td th:text="${#temporals.format(b.lot.planowanyOdlot, 'yyyy-MM-dd HH:mm')}"></td>
                         <td>
                             <span class="badge"
-                                  th:classappend="${b.lot.statusLotu == 'L'} ? 'bg-secondary' : (${b.lot.statusLotu == 'O'} ? 'bg-warning text-dark' : (${b.lot.statusLotu == 'S'} ? 'bg-info text-dark' : 'bg-primary'))"
-                                  th:text="${b.lot.statusLotu == 'L' ? 'Wylądował' : (b.lot.statusLotu == 'S' ? 'W trakcie' : (b.lot.statusLotu == 'O' ? 'Opóźniony' : 'Planowany'))}">Planowany</span>
+                                  th:classappend="${b.lot.statusLotu == 'L'} ? 'bg-secondary' : (${b.lot.statusLotu == 'T'} ? 'bg-info text-dark' : (${b.lot.statusLotu == 'S'} ? 'bg-warning text-dark' : (${b.lot.statusLotu == 'O'} ? 'bg-danger' : 'bg-primary')))"
+                                  th:text="${b.lot.statusLotu == 'L' ? 'Wylądował' : (b.lot.statusLotu == 'T' ? 'W trakcie' : (b.lot.statusLotu == 'S' ? 'Opóźniony' : (b.lot.statusLotu == 'O' ? 'Odwołany' : 'Planowany')))}">Planowany</span>
                         </td>
                         <td><span class="badge bg-primary" th:text="${b.nrMiejsca}">12A</span></td>
                         <td th:text="${b.klasaPodrozy.nazwa}">Economy</td>
@@ -137,8 +137,9 @@
                         <td class="fw-semibold" th:text="${#numbers.formatDecimal(b.cena, 1, 2) + ' PLN'}">650.00 PLN</td>
                         <td class="text-end text-nowrap">
                             <span th:if="${b.lot.statusLotu == 'L'}" class="small text-muted">Lot zakończony</span>
-                            <span th:if="${b.lot.statusLotu != 'L'}">
-                                <a th:if="${b.lot.statusLotu != 'S'}"
+                            <span th:if="${b.lot.statusLotu == 'T'}" class="small text-muted">Lot w trakcie</span>
+                            <span th:if="${b.lot.statusLotu != 'L' && b.lot.statusLotu != 'T'}">
+                                <a th:if="${b.lot.statusLotu != 'O'}"
                                    th:href="@{/pax/bilet/{id}/edytuj(id=${b.id})}"
                                    class="btn btn-outline-primary btn-sm">Zmień miejsce / klasę</a>
                                 <form th:action="@{/pax/bilet/{id}/anuluj(id=${b.id})}" method="post" class="d-inline"

@@ -134,7 +134,7 @@
                             <div class="row g-3 mb-4">
                                 <div class="col-md-6">
                                     <label class="form-label">Data urodzenia *</label>
-                                    <input type="date" name="dataUrodzenia" class="form-control" max="2026-12-13" required>
+                                    <input type="date" name="dataUrodzenia" class="form-control" th:max="${#temporals.format(#temporals.createToday(), 'yyyy-MM-dd')}" required>
                                 </div>
                                 <div class="col-md-6">
                                     <label class="form-label">Telefon kontaktowy</label>

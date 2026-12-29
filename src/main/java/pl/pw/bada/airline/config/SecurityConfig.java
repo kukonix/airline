@@ -35,7 +35,8 @@ public class SecurityConfig {
                         .loginPage("/login")
                         .successHandler((request, response, authentication) -> {
                             String redirectUrl = request.getParameter("redirect");
-                            if (redirectUrl != null && redirectUrl.startsWith("/")) {
+                            if (redirectUrl != null && redirectUrl.startsWith("/")
+                                    && !redirectUrl.startsWith("//") && !redirectUrl.startsWith("/\\")) {
                                 response.sendRedirect(redirectUrl);
                             } else {
                                 response.sendRedirect("/dashboard");

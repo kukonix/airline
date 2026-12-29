@@ -16,6 +16,7 @@ import pl.pw.bada.airline.controller.AdminController;
 import pl.pw.bada.airline.controller.CrewController;
 import pl.pw.bada.airline.controller.HomeController;
 import pl.pw.bada.airline.model.Bilet;
+import pl.pw.bada.airline.model.KonfiguracjaMiejsc;
 import pl.pw.bada.airline.model.Lot;
 import pl.pw.bada.airline.model.Lotnisko;
 import pl.pw.bada.airline.model.Pasazer;
@@ -23,7 +24,9 @@ import pl.pw.bada.airline.model.Pracownik;
 import pl.pw.bada.airline.model.PrzegladTechniczny;
 import pl.pw.bada.airline.model.Samolot;
 import pl.pw.bada.airline.model.Trasa;
+import pl.pw.bada.airline.model.TypSamolotu;
 import pl.pw.bada.airline.repository.BiletRepository;
+import pl.pw.bada.airline.repository.KonfiguracjaMiejscRepository;
 import pl.pw.bada.airline.repository.LotRepository;
 import pl.pw.bada.airline.repository.LotniskoRepository;
 import pl.pw.bada.airline.repository.PasazerRepository;
@@ -31,8 +34,11 @@ import pl.pw.bada.airline.repository.PracownikRepository;
 import pl.pw.bada.airline.repository.PrzegladTechnicznyRepository;
 import pl.pw.bada.airline.repository.SamolotRepository;
 import pl.pw.bada.airline.repository.TrasaRepository;
+import pl.pw.bada.airline.repository.TypSamolotuRepository;
+import pl.pw.bada.airline.repository.ZatrudnienieRepository;
 import pl.pw.bada.airline.service.AirlineLogicService;
 import pl.pw.bada.airline.service.AirlineLogicService.PolaczenieZPrzesiadka;
+import pl.pw.bada.airline.service.AirlineLogicService.RzadMiejsc;
 import pl.pw.bada.airline.service.CrewValidationService;
 
 import java.math.BigDecimal;
@@ -55,6 +61,9 @@ class AirlineFeaturesTests {
     @Autowired private BiletRepository biletRepository;
     @Autowired private PrzegladTechnicznyRepository przegladRepository;
     @Autowired private SamolotRepository samolotRepository;
+    @Autowired private TypSamolotuRepository typSamolotuRepository;
+    @Autowired private KonfiguracjaMiejscRepository konfiguracjaMiejscRepository;
+    @Autowired private ZatrudnienieRepository zatrudnienieRepository;
     @Autowired private TrasaRepository trasaRepository;
     @Autowired private LotniskoRepository lotniskoRepository;
     @Autowired private HomeController homeController;
@@ -180,7 +189,7 @@ class AirlineFeaturesTests {
 
         // Bilet 4 belongs to Jan Kowalski on planned/in-progress? Let's test on a planned flight (lot 2)
         Lot plannedLot = lotRepository.findById(2).orElseThrow();
-        homeController.kupBilet(plannedLot.getId(), 1, "10A", null, null, null, null, null, null, janAuth, new ConcurrentModel());
+        homeController.kupBilet(plannedLot.getId(), 1, "10A", null, null, null, null, null, null, janAuth, new RedirectAttributesModelMap(), new ConcurrentModel());
         Bilet jansNewTicket = biletRepository.findByLotId(plannedLot.getId()).stream()
                 .filter(b -> "10A".equals(b.getNrMiejsca()))
                 .findFirst()
@@ -698,5 +707,184 @@ class AirlineFeaturesTests {
         Trasa wawZzz = trasaRepository.findByLotniskoOdlotuIdAndLotniskoPrzylotuId(1, zzz.getId()).orElseThrow();
         assertEquals(1000, wawZzz.getDystansKm());
         assertEquals(98, wawZzz.getStandardowyCzasLotu());
+    }
+
+    @Test
+    void statusLotuAlignmentCrewAndPassengerAndConflicts() {
+        // Crew can set status T (in flight)
+        UsernamePasswordAuthenticationToken crewAuth = new UsernamePasswordAuthenticationToken(
+                "80051212345", "N/A", List.of(new SimpleGrantedAuthority("ROLE_CREW")));
+        RedirectAttributesModelMap crewRa = new RedirectAttributesModelMap();
+        crewController.aktualizujStatusLotu(2, "T", "G04", crewAuth, crewRa);
+        assertTrue(crewRa.getFlashAttributes().containsKey("success"));
+        assertEquals("T", lotRepository.findById(2).orElseThrow().getStatusLotu());
+
+        // Passenger cannot edit or cancel in-flight (T) ticket
+        UsernamePasswordAuthenticationToken janAuth = new UsernamePasswordAuthenticationToken(
+                "jan.kowalski@example.com", "N/A", List.of(new SimpleGrantedAuthority("ROLE_PAX")));
+        Lot lo381 = lotRepository.findById(2).orElseThrow();
+        lo381.setStatusLotu("P");
+        lotRepository.save(lo381);
+        homeController.kupBilet(lo381.getId(), 1, "10B", null, null, null, null, null, null, janAuth, new RedirectAttributesModelMap(), new ConcurrentModel());
+        Bilet ticket = biletRepository.findByLotId(lo381.getId()).stream()
+                .filter(b -> "10B".equals(b.getNrMiejsca())).findFirst().orElseThrow();
+
+        // Delayed (S) ticket CAN be edited by passenger
+        lo381.setStatusLotu("S");
+        lotRepository.save(lo381);
+        RedirectAttributesModelMap editDelayedRa = new RedirectAttributesModelMap();
+        homeController.zapiszEdycjeBiletu(ticket.getId(), 1, "11B", janAuth, editDelayedRa, new ConcurrentModel());
+        assertTrue(editDelayedRa.getFlashAttributes().containsKey("success"));
+        assertEquals("11B", biletRepository.findById(ticket.getId()).orElseThrow().getNrMiejsca());
+
+        // In-flight (T) ticket CANNOT be edited or cancelled
+        lo381.setStatusLotu("T");
+        lotRepository.save(lo381);
+        RedirectAttributesModelMap editInFlightRa = new RedirectAttributesModelMap();
+        homeController.zapiszEdycjeBiletu(ticket.getId(), 1, "12B", janAuth, editInFlightRa, new ConcurrentModel());
+        assertTrue(editInFlightRa.getFlashAttributes().containsKey("error"));
+        RedirectAttributesModelMap cancelInFlightRa = new RedirectAttributesModelMap();
+        homeController.anulujBiletPasazera(ticket.getId(), janAuth, cancelInFlightRa);
+        assertTrue(cancelInFlightRa.getFlashAttributes().containsKey("error"));
+
+        // Cancelled (O) flight does not cause aircraft or crew conflict
+        lo381.setStatusLotu("O");
+        lotRepository.save(lo381);
+        List<Lot> allFlights = lotRepository.findAllWithZaloga();
+        assertTrue(airlineLogicService.znajdzKonfliktSamolotu(
+                lo381.getSamolot().getId(),
+                LocalDateTime.of(2026, 11, 22, 13, 0),
+                LocalDateTime.of(2026, 11, 22, 15, 0),
+                lo381.getTrasa(), null, allFlights).isEmpty());
+        Pracownik kapitan = pracownikRepository.findById(1).orElseThrow();
+        assertTrue(airlineLogicService.sprawdzKonfliktyZalogi(
+                List.of(kapitan),
+                LocalDateTime.of(2026, 11, 22, 13, 0),
+                LocalDateTime.of(2026, 11, 22, 15, 0),
+                lo381.getTrasa(), null, allFlights).isEmpty());
+    }
+
+    @Test
+    void salesBlockedForLandedAndCancelledFlights() {
+        // Seeded LO281 (id=1) has status L
+        List<Lot> searchResults = lotRepository.szukajLotow(1, 3, null, null);
+        assertTrue(searchResults.stream().noneMatch(l -> l.getId().equals(1)));
+
+        RedirectAttributesModelMap getRa = new RedirectAttributesModelMap();
+        assertEquals("redirect:/", homeController.formularzRezerwacji(1, null, getRa, new ConcurrentModel()));
+        assertTrue(getRa.getFlashAttributes().containsKey("error"));
+
+        RedirectAttributesModelMap postRa = new RedirectAttributesModelMap();
+        assertEquals("redirect:/", homeController.kupBilet(1, 1, "15A", "Jan", "Gosc", "gosc@test.pl",
+                "XX123456", "1990-01-01", null, null, postRa, new ConcurrentModel()));
+        assertTrue(postRa.getFlashAttributes().containsKey("error"));
+
+        // Cancel LO381 (id=2) -> excluded from layover search KRK->FRA and direct search
+        Lot lo381 = lotRepository.findById(2).orElseThrow();
+        lo381.setStatusLotu("O");
+        lotRepository.save(lo381);
+        assertTrue(lotRepository.szukajLotow(1, 4, null, null).stream().noneMatch(l -> l.getId().equals(2)));
+        assertTrue(airlineLogicService.szukajPolaczenZPrzesiadka(2, 4, LocalDate.of(2026, 11, 22), lotRepository.findAll()).isEmpty());
+    }
+
+    @Test
+    void deleteAssignedEmployeePreservesEmploymentHistory() {
+        int zatrudnieniaBefore = zatrudnienieRepository.findByIdPracownika(1).size();
+        assertTrue(zatrudnieniaBefore > 0);
+
+        RedirectAttributesModelMap ra = new RedirectAttributesModelMap();
+        adminController.usunPracownika(1, ra);
+        assertTrue(ra.getFlashAttributes().containsKey("error"));
+        assertTrue(pracownikRepository.findById(1).isPresent());
+        assertEquals(zatrudnieniaBefore, zatrudnienieRepository.findByIdPracownika(1).size());
+    }
+
+    @Test
+    void cabinSeatMapExactCountsZeroBusinessAndWidebodyLayout() {
+        // Seeded Embraer 195 (id=2): 12 Business, 106 Economy (2-2 layout)
+        TypSamolotu e195 = typSamolotuRepository.findById(2).orElseThrow();
+        List<RzadMiejsc> e195Cabin = airlineLogicService.zbudujMapeKabiny(e195);
+        long bizCount = e195Cabin.stream().filter(r -> r.klasaId() == 2)
+                .mapToLong(r -> r.lewaStrona().size() + r.prawaStrona().size()).sum();
+        long ecoCount = e195Cabin.stream().filter(r -> r.klasaId() == 1)
+                .mapToLong(r -> r.lewaStrona().size() + r.prawaStrona().size()).sum();
+        assertEquals(12, bizCount);
+        assertEquals(106, ecoCount);
+        assertEquals(2, e195Cabin.get(0).lewaStrona().size());
+
+        // Type with 0 Business (Economy only: 120) -> 0 Business seats
+        TypSamolotu allEco = new TypSamolotu();
+        allEco.setProducent("Test");
+        allEco.setModel("Eco120");
+        allEco.setPredkoscPrzelotowa(800);
+        allEco.setZasiegKm(3000);
+        allEco.setWymaganaZaloga(4);
+        allEco = typSamolotuRepository.save(allEco);
+        KonfiguracjaMiejsc kmEco = new KonfiguracjaMiejsc();
+        kmEco.setIdTypu(allEco.getId());
+        kmEco.setIdKlasy(1);
+        kmEco.setLiczbaMiejsc(120);
+        konfiguracjaMiejscRepository.save(kmEco);
+        List<RzadMiejsc> allEcoCabin = airlineLogicService.zbudujMapeKabiny(allEco);
+        assertEquals(0, allEcoCabin.stream().filter(r -> r.klasaId() == 2).count());
+
+        // Widebody >= 130 seats (A330: 24 Business + 256 Economy) -> 3-3 layout
+        TypSamolotu a330 = new TypSamolotu();
+        a330.setProducent("Airbus");
+        a330.setModel("A330-300");
+        a330.setPredkoscPrzelotowa(871);
+        a330.setZasiegKm(11750);
+        a330.setWymaganaZaloga(10);
+        a330 = typSamolotuRepository.save(a330);
+        KonfiguracjaMiejsc a330Eco = new KonfiguracjaMiejsc();
+        a330Eco.setIdTypu(a330.getId());
+        a330Eco.setIdKlasy(1);
+        a330Eco.setLiczbaMiejsc(256);
+        konfiguracjaMiejscRepository.save(a330Eco);
+        KonfiguracjaMiejsc a330Biz = new KonfiguracjaMiejsc();
+        a330Biz.setIdTypu(a330.getId());
+        a330Biz.setIdKlasy(2);
+        a330Biz.setLiczbaMiejsc(24);
+        konfiguracjaMiejscRepository.save(a330Biz);
+        List<RzadMiejsc> a330Cabin = airlineLogicService.zbudujMapeKabiny(a330);
+        assertEquals(3, a330Cabin.get(0).lewaStrona().size());
+        assertEquals(3, a330Cabin.get(0).prawaStrona().size());
+        assertEquals(280, a330Cabin.stream().mapToLong(r -> r.lewaStrona().size() + r.prawaStrona().size()).sum());
+    }
+
+    @Test
+    void janKowalskiPasswordChangeIsRespectedByAuthService() {
+        UsernamePasswordAuthenticationToken janAuth = new UsernamePasswordAuthenticationToken(
+                "jan.kowalski@example.com", "N/A", List.of(new SimpleGrantedAuthority("ROLE_PAX")));
+        RedirectAttributesModelMap ra = new RedirectAttributesModelMap();
+        homeController.edytujProfilPasazera(
+                "Jan", "Kowalski", "EA1234567", "1990-04-12", "+48501234567",
+                "Marszalkowska", "10", "4", "Warszawa", "nowehaslo99", janAuth, ra);
+        assertTrue(ra.getFlashAttributes().containsKey("success"));
+
+        UserDetails details = userDetailsService.loadUserByUsername("jan.kowalski@example.com");
+        assertTrue(passwordEncoder.matches("nowehaslo99", details.getPassword()));
+        assertFalse(passwordEncoder.matches("pasazer123", details.getPassword()));
+    }
+
+    @Test
+    void guestBookingRejectsRegisteredEmailAndAdminEditValidatesPriceAndSeat() {
+        // Guest trying to book under registered email (jan.kowalski@example.com)
+        ConcurrentModel guestModel = new ConcurrentModel();
+        String guestView = homeController.kupBilet(
+                2, 1, "10C", "Jan", "Kowalski", "jan.kowalski@example.com",
+                "ZZ123456", "1990-04-12", null, null, new RedirectAttributesModelMap(), guestModel);
+        assertEquals("rezerwacja", guestView);
+        assertNotNull(guestModel.getAttribute("error"));
+
+        // Admin edit rejects non-positive price
+        RedirectAttributesModelMap badPriceRa = new RedirectAttributesModelMap();
+        adminController.edytujBiletPrzezAdmina(3, 2, 1, "14F", new BigDecimal("0.00"), badPriceRa);
+        assertTrue(badPriceRa.getFlashAttributes().containsKey("error"));
+
+        // Admin edit rejects seat/class mismatch (01A is Business on E195, passing Economy id=1)
+        RedirectAttributesModelMap badSeatRa = new RedirectAttributesModelMap();
+        adminController.edytujBiletPrzezAdmina(3, 2, 1, "01A", new BigDecimal("500.00"), badSeatRa);
+        assertTrue(badSeatRa.getFlashAttributes().containsKey("error"));
     }
 }
