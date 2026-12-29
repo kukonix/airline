@@ -219,7 +219,7 @@ CREATE TABLE IF NOT EXISTS Zatrudnienia (
                               Data_od DATE NOT NULL,
                               Data_do DATE,
                               CONSTRAINT PK_Zatrudnienia PRIMARY KEY (ID_pracownika, ID_stanowiska, Data_od),
-                              CONSTRAINT CHK_Zatrudnienia_Daty CHECK (Data_do IS NULL OR Data_do > Data_od),
+                              CONSTRAINT CHK_Zatrudnienia_Daty CHECK (Data_do IS NULL OR Data_do >= Data_od),
                               CONSTRAINT FK_Zatrudnienia_Prac FOREIGN KEY (ID_pracownika) REFERENCES Pracownicy (ID_pracownika),
                               CONSTRAINT FK_Zatrudnienia_Stan FOREIGN KEY (ID_stanowiska) REFERENCES Stanowiska (ID_stanowiska)
 );

@@ -94,6 +94,7 @@
                             <th>Rola / Stanowisko</th>
                             <th>Nr licencji</th>
                             <th>PESEL</th>
+                            <th>Zmiana stanowiska</th>
                             <th class="text-end">Akcja</th>
                         </tr>
                         </thead>
@@ -103,6 +104,19 @@
                             <td><span class="badge bg-info text-dark" th:text="${p.aktualneStanowisko}">Kapitan</span></td>
                             <td th:text="${p.nrLicencjiLotniczej != null ? p.nrLicencjiLotniczej : '—'}">ATPL-PL-1001</td>
                             <td class="small text-muted" th:text="${p.pesel != null ? p.pesel : '—'}">80051212345</td>
+                            <td>
+                                <form th:id="'zmien-stan-' + ${p.id}" th:action="@{/admin/zaloga/{id}/stanowisko(id=${p.id})}" method="post" class="d-none"></form>
+                                <div class="d-flex flex-wrap gap-1 align-items-center">
+                                    <select name="noweStanowiskoId" class="form-select form-select-sm" style="width: 140px;" th:attr="form='zmien-stan-' + ${p.id}">
+                                        <option th:each="st : ${stanowiska}" th:value="${st.id}"
+                                                th:selected="${st.nazwa == p.aktualneStanowisko}"
+                                                th:text="${st.nazwa}"></option>
+                                    </select>
+                                    <input type="text" name="nrLicencji" class="form-control form-control-sm text-uppercase" style="width: 120px;"
+                                           placeholder="Nowa licencja (opcj.)" th:attr="form='zmien-stan-' + ${p.id}">
+                                    <button type="submit" class="btn btn-outline-primary btn-sm" th:attr="form='zmien-stan-' + ${p.id}">Zmień</button>
+                                </div>
+                            </td>
                             <td class="text-end">
                                 <form th:action="@{/admin/zaloga/usun/{id}(id=${p.id})}" method="post" onsubmit="return confirm('Usunąć pracownika?');">
                                     <button type="submit" class="btn btn-outline-danger btn-sm">Usuń</button>

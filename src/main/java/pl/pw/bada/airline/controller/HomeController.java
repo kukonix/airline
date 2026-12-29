@@ -96,7 +96,11 @@ public class HomeController {
 
     @GetMapping("/dashboard")
     public String dashboard(Authentication auth) {
-        if (auth.getAuthorities().stream().anyMatch(a -> a.getAuthority().equals("ROLE_ADMIN"))) {
+        boolean isBackoffice = auth.getAuthorities().stream()
+                .anyMatch(a -> a.getAuthority().equals("ROLE_ADMIN")
+                        || a.getAuthority().equals("ROLE_STAFF")
+                        || a.getAuthority().equals("ROLE_FINANCE"));
+        if (isBackoffice) {
             return "redirect:/admin/panel";
         }
         if (auth.getAuthorities().stream().anyMatch(a -> a.getAuthority().equals("ROLE_CREW"))) {

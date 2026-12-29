@@ -12,6 +12,9 @@
     <a th:href="@{/admin/panel}" class="btn btn-outline-secondary btn-sm mb-2">← Powrót do pulpitu Admina</a>
     <h2 class="h4 fw-bold text-primary mb-4">Panel Finansowy Linii (Przychody i Wydatki)</h2>
 
+    <div th:if="${success}" class="alert alert-success" th:text="${success}"></div>
+    <div th:if="${error}" class="alert alert-danger" th:text="${error}"></div>
+
     <!-- 4 karty KPI -->
     <div class="row g-3 mb-4">
         <div class="col-md-6 col-lg-3">
@@ -150,6 +153,37 @@
                     </table>
                 </div>
             </div>
+        </div>
+    </div>
+
+    <!-- Tabela 4: Edycja wynagrodzeń bazowych stanowisk -->
+    <div class="card shadow-sm border-0 mt-4">
+        <div class="card-header bg-secondary text-white fw-bold">Wynagrodzenia bazowe stanowisk (Stanowiska)</div>
+        <div class="table-responsive">
+            <table class="table table-sm align-middle mb-0">
+                <thead class="table-light">
+                <tr>
+                    <th>Stanowisko</th>
+                    <th>Wynagrodzenie bazowe (PLN)</th>
+                    <th class="text-end">Akcja</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:each="st : ${stanowiska}">
+                    <td class="fw-semibold">
+                        <form th:id="'edit-stan-' + ${st.id}" th:action="@{/admin/finanse/stanowisko/{id}(id=${st.id})}" method="post" class="d-none"></form>
+                        <span th:text="${st.nazwa}">Kapitan</span>
+                    </td>
+                    <td>
+                        <input type="number" step="100" min="1" name="wynagrodzenie" class="form-control form-control-sm" style="max-width: 180px;"
+                               th:value="${st.wynagrodzenie}" th:attr="form='edit-stan-' + ${st.id}" required>
+                    </td>
+                    <td class="text-end">
+                        <button type="submit" class="btn btn-primary btn-sm" th:attr="form='edit-stan-' + ${st.id}">Zapisz</button>
+                    </td>
+                </tr>
+                </tbody>
+            </table>
         </div>
     </div>
 </div>

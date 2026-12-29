@@ -1,5 +1,6 @@
 package pl.pw.bada.airline.controller;
 
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Controller;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.ui.Model;
@@ -798,6 +799,27 @@ public class AdminController {
         return "redirect:/admin/loty";
     }
 
+    @GetMapping("/loty/{id}/manifest")
+    public String manifestLotu(@PathVariable Integer id, Model model) {
+        Lot lot = lotRepository.findByIdWithZaloga(id).orElseThrow();
+        List<Bilet> bilety = biletRepository.findByLotId(id).stream()
+                .sorted(Comparator.comparing(Bilet::getNrMiejsca))
+                .toList();
+        BigDecimal sumaPrzychodow = bilety.stream()
+                .map(Bilet::getCena)
+                .filter(c -> c != null)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        int pojemnosc = konfiguracjaMiejscRepository.findByIdTypu(lot.getSamolot().getTypSamolotu().getId()).stream()
+                .mapToInt(KonfiguracjaMiejsc::getLiczbaMiejsc)
+                .sum();
+
+        model.addAttribute("lot", lot);
+        model.addAttribute("bilety", bilety);
+        model.addAttribute("sumaPrzychodow", sumaPrzychodow);
+        model.addAttribute("pojemnosc", pojemnosc);
+        return "admin/manifest";
+    }
+
     // 4. MODUŁ KLIENTÓW I ZARZĄDZANIA REZERWACJAMI (WIDOCZNE U KLIENTA)
     @GetMapping("/klienci")
     public String klienci(Model model) {
@@ -805,7 +827,65 @@ public class AdminController {
         model.addAttribute("bilety", biletRepository.findAll());
         model.addAttribute("loty", lotRepository.findAll());
         model.addAttribute("klasy", klasaPodrozyRepository.findAll());
+        model.addAttribute("kraje", krajRepository.findAll());
         return "admin/klienci";
+    }
+
+    @PostMapping("/klienci/pasazer/dodaj")
+    public String dodajPasazera(@RequestParam String imie,
+                                @RequestParam String nazwisko,
+                                @RequestParam String email,
+                                @RequestParam String numerDokumentu,
+                                @RequestParam String dataUrodzenia,
+                                @RequestParam(required = false) String nrTelefonu,
+                                @RequestParam String ulica,
+                                @RequestParam String numerDomu,
+                                @RequestParam String miasto,
+                                @RequestParam(required = false) String kodPocztowy,
+                                @RequestParam(defaultValue = "1") Integer krajId,
+                                RedirectAttributes ra) {
+        LocalDate birthDate;
+        try {
+            birthDate = LocalDate.parse(dataUrodzenia.trim());
+        } catch (Exception e) {
+            ra.addFlashAttribute("error", "Nieprawidłowy format daty urodzenia.");
+            return "redirect:/admin/klienci";
+        }
+        if (birthDate.isAfter(LocalDate.now())) {
+            ra.addFlashAttribute("error", "Data urodzenia nie może być z przyszłości.");
+            return "redirect:/admin/klienci";
+        }
+        if (pasazerRepository.findByEmail(email.trim()).isPresent()) {
+            ra.addFlashAttribute("error", "Pasażer o podanym adresie e-mail już istnieje w bazie.");
+            return "redirect:/admin/klienci";
+        }
+
+        try {
+            Adres adres = new Adres();
+            adres.setUlica(ulica.trim());
+            adres.setNumerDomu(numerDomu.trim());
+            adres.setMiasto(miasto.trim());
+            adres.setIdPoczty(airlineLogicService.rozwiazLubUtworzPoczte(kodPocztowy, miasto, 1));
+            adres.setIdKraju(airlineLogicService.rozwiazKrajId(krajId, 1));
+
+            String cleanPhone = (nrTelefonu != null && !nrTelefonu.isBlank())
+                    ? nrTelefonu.replaceAll("\\s+", "").substring(0, Math.min(nrTelefonu.replaceAll("\\s+", "").length(), 15))
+                    : null;
+
+            Pasazer p = new Pasazer();
+            p.setImie(imie.trim());
+            p.setNazwisko(nazwisko.trim());
+            p.setEmail(email.trim());
+            p.setNumerDokumentu(numerDokumentu.trim());
+            p.setDataUrodzenia(birthDate);
+            p.setNrTelefonu(cleanPhone);
+            p.setAdres(adres);
+            pasazerRepository.save(p);
+            ra.addFlashAttribute("success", "Zarejestrowano pasażera: " + p.getImie() + " " + p.getNazwisko() + ".");
+        } catch (DataIntegrityViolationException e) {
+            ra.addFlashAttribute("error", "Nie udało się dodać pasażera (sprawdź unikalność numeru dokumentu).");
+        }
+        return "redirect:/admin/klienci";
     }
 
     @PostMapping("/klienci/bilet/edytuj/{id}")
@@ -1081,7 +1161,96 @@ public class AdminController {
         model.addAttribute("kosztyWynagrodzen", kosztyWynagrodzen);
         model.addAttribute("wydatkiLacznie", wydatkiLacznie);
         model.addAttribute("bilans", bilans);
+        model.addAttribute("stanowiska", stanowiskoRepository.findAll());
         return "admin/finanse";
+    }
+
+    @PostMapping("/finanse/stanowisko/{id}")
+    public String edytujWynagrodzenieStanowiska(@PathVariable Integer id,
+                                                @RequestParam BigDecimal wynagrodzenie,
+                                                RedirectAttributes ra) {
+        if (wynagrodzenie == null || wynagrodzenie.compareTo(BigDecimal.ZERO) <= 0) {
+            ra.addFlashAttribute("error", "Wynagrodzenie bazowe musi być większe od zera.");
+            return "redirect:/admin/finanse";
+        }
+        Stanowisko st = stanowiskoRepository.findById(id).orElse(null);
+        if (st == null) {
+            ra.addFlashAttribute("error", "Wybrane stanowisko nie istnieje.");
+            return "redirect:/admin/finanse";
+        }
+        st.setWynagrodzenie(wynagrodzenie);
+        stanowiskoRepository.save(st);
+        ra.addFlashAttribute("success", "Zaktualizowano wynagrodzenie dla stanowiska " + st.getNazwa() + ": " + wynagrodzenie + " PLN.");
+        return "redirect:/admin/finanse";
+    }
+
+    @PostMapping("/zaloga/{id}/stanowisko")
+    public String zmienStanowiskoPracownika(@PathVariable Integer id,
+                                             @RequestParam Integer noweStanowiskoId,
+                                             @RequestParam(required = false) String nrLicencji,
+                                             RedirectAttributes ra) {
+        Pracownik pracownik = pracownikRepository.findById(id).orElse(null);
+        Stanowisko noweStanowisko = stanowiskoRepository.findById(noweStanowiskoId).orElse(null);
+        if (pracownik == null || noweStanowisko == null) {
+            ra.addFlashAttribute("error", "Nie znaleziono pracownika lub wybranego stanowiska.");
+            return "redirect:/admin/zaloga";
+        }
+
+        List<Zatrudnienie> aktywne = zatrudnienieRepository.findByIdPracownika(id).stream()
+                .filter(z -> z.getDataDo() == null)
+                .toList();
+        if (aktywne.stream().anyMatch(z -> z.getIdStanowiska().equals(noweStanowiskoId))) {
+            ra.addFlashAttribute("error", "Pracownik jest już zatrudniony na tym stanowisku.");
+            return "redirect:/admin/zaloga";
+        }
+
+        boolean nowaLicencjaPodana = nrLicencji != null && !nrLicencji.isBlank();
+        String efektywnaLicencja = nowaLicencjaPodana
+                ? nrLicencji.trim().toUpperCase()
+                : pracownik.getNrLicencjiLotniczej();
+
+        if (nowaLicencjaPodana) {
+            Optional<Pracownik> konflikt = pracownikRepository.findByNrLicencjiLotniczejIgnoreCase(efektywnaLicencja);
+            if (konflikt.isPresent() && !konflikt.get().getId().equals(id)) {
+                ra.addFlashAttribute("error", "Podany numer licencji lotniczej należy już do innego pracownika.");
+                return "redirect:/admin/zaloga";
+            }
+        }
+
+        Optional<String> licError = crewValidationService.walidujLicencje(efektywnaLicencja, noweStanowisko.getNazwa());
+        if (licError.isPresent()) {
+            ra.addFlashAttribute("error", licError.get());
+            return "redirect:/admin/zaloga";
+        }
+
+        LocalDate today = LocalDate.now();
+        if (zatrudnienieRepository.existsById(new Zatrudnienie.ZatrudnienieId(id, noweStanowiskoId, today))) {
+            ra.addFlashAttribute("error", "Pracownik miał już przypisane to stanowisko w dniu dzisiejszym.");
+            return "redirect:/admin/zaloga";
+        }
+
+        transactionTemplate.executeWithoutResult(status -> {
+            for (Zatrudnienie z : aktywne) {
+                z.setDataDo(today.isBefore(z.getDataOd()) ? z.getDataOd() : today);
+            }
+            zatrudnienieRepository.saveAll(aktywne);
+
+            Zatrudnienie nowe = new Zatrudnienie();
+            nowe.setIdPracownika(id);
+            nowe.setIdStanowiska(noweStanowiskoId);
+            nowe.setDataOd(today);
+            nowe.setDataDo(null);
+            zatrudnienieRepository.save(nowe);
+
+            if (nowaLicencjaPodana) {
+                pracownik.setNrLicencjiLotniczej(efektywnaLicencja);
+                pracownikRepository.save(pracownik);
+            }
+        });
+
+        ra.addFlashAttribute("success", "Zmieniono stanowisko pracownika " + pracownik.getImie() + " "
+                + pracownik.getNazwisko() + " na: " + noweStanowisko.getNazwa() + ".");
+        return "redirect:/admin/zaloga";
     }
 
     @PostMapping("/zaloga/usun/{id}")

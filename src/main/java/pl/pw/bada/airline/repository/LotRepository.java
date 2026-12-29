@@ -7,6 +7,7 @@ import pl.pw.bada.airline.model.Lot;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Optional;
 
 public interface LotRepository extends JpaRepository<Lot, Integer> {
 
@@ -34,4 +35,7 @@ public interface LotRepository extends JpaRepository<Lot, Integer> {
 
     @Query("SELECT DISTINCT l FROM Lot l LEFT JOIN FETCH l.zaloga")
     List<Lot> findAllWithZaloga();
+
+    @Query("SELECT l FROM Lot l LEFT JOIN FETCH l.zaloga WHERE l.id = :id")
+    Optional<Lot> findByIdWithZaloga(@Param("id") Integer id);
 }

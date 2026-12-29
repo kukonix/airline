@@ -15,6 +15,82 @@
     <div th:if="${success}" class="alert alert-success" th:text="${success}"></div>
     <div th:if="${error}" class="alert alert-danger" th:text="${error}"></div>
 
+    <!-- Szybki dostęp do manifestów lotów (T7) -->
+    <div class="card shadow-sm border-0 mb-4">
+        <div class="card-body py-2 d-flex flex-wrap align-items-center gap-2">
+            <span class="small fw-bold text-muted me-1">Manifest lotu (T7):</span>
+            <a th:each="l : ${loty}"
+               th:href="@{/admin/loty/{id}/manifest(id=${l.id})}"
+               class="btn btn-outline-dark btn-sm"
+               th:text="${l.numerLotu + ' (' + l.trasa.kodTrasy + ')'}">LO281 (WAW-LHR)</a>
+        </div>
+    </div>
+
+    <!-- Dodawanie nowego pasażera (Obsługa klienta) -->
+    <div class="card shadow-sm border-0 mb-4">
+        <div class="card-header bg-success text-white d-flex justify-content-between align-items-center">
+            <span class="fw-bold">+ Zarejestruj nowego pasażera</span>
+            <button class="btn btn-light btn-sm fw-semibold" type="button" data-bs-toggle="collapse" data-bs-target="#dodajPasazeraCollapse">
+                Pokaż / ukryj formularz
+            </button>
+        </div>
+        <div class="collapse" id="dodajPasazeraCollapse">
+            <div class="card-body">
+                <form th:action="@{/admin/klienci/pasazer/dodaj}" method="post" class="row g-2">
+                    <div class="col-md-3">
+                        <label class="form-label small">Imię *</label>
+                        <input type="text" name="imie" class="form-control form-control-sm" required maxlength="30">
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label small">Nazwisko *</label>
+                        <input type="text" name="nazwisko" class="form-control form-control-sm" required maxlength="40">
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label small">E-mail *</label>
+                        <input type="email" name="email" class="form-control form-control-sm" required maxlength="60">
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label small">Nr dokumentu *</label>
+                        <input type="text" name="numerDokumentu" class="form-control form-control-sm" required maxlength="20">
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label small">Data urodzenia *</label>
+                        <input type="date" name="dataUrodzenia" class="form-control form-control-sm" th:max="${#temporals.format(#temporals.createToday(), 'yyyy-MM-dd')}" required>
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label small">Telefon</label>
+                        <input type="text" name="nrTelefonu" class="form-control form-control-sm" maxlength="15">
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label small">Ulica *</label>
+                        <input type="text" name="ulica" class="form-control form-control-sm" required maxlength="60">
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label small">Nr domu *</label>
+                        <input type="text" name="numerDomu" class="form-control form-control-sm" required maxlength="10">
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label small">Miasto *</label>
+                        <input type="text" name="miasto" class="form-control form-control-sm" required maxlength="50">
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label small">Kod pocztowy</label>
+                        <input type="text" name="kodPocztowy" class="form-control form-control-sm" maxlength="10" placeholder="00-001">
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label small">Kraj *</label>
+                        <select name="krajId" class="form-select form-select-sm" required>
+                            <option th:each="k : ${kraje}" th:value="${k.id}" th:text="${k.nazwa + ' (' + k.kodIso + ')'}"></option>
+                        </select>
+                    </div>
+                    <div class="col-md-2 d-flex align-items-end">
+                        <button type="submit" class="btn btn-success btn-sm w-100 fw-semibold">Dodaj pasażera</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
     <!-- Sekcja 1: Edycja wykupionych biletów (widoczna na żywo dla pasażera) -->
     <div class="card shadow-sm border-0 mb-4">
         <div class="card-header bg-dark text-white fw-bold">

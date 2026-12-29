@@ -17,6 +17,8 @@ public class CustomUserDetailsService implements UserDetailsService {
     private final PasazerRepository pasazerRepository;
     private final PracownikRepository pracownikRepository;
     private final String adminPasswordHash;
+    private final String staffPasswordHash;
+    private final String financePasswordHash;
     private final String janDefaultPasswordHash;
     private final String crewDefaultPasswordHash;
 
@@ -26,6 +28,8 @@ public class CustomUserDetailsService implements UserDetailsService {
         this.pasazerRepository = pasazerRepository;
         this.pracownikRepository = pracownikRepository;
         this.adminPasswordHash = passwordEncoder.encode("admin");
+        this.staffPasswordHash = passwordEncoder.encode("staff123");
+        this.financePasswordHash = passwordEncoder.encode("finanse123");
         this.janDefaultPasswordHash = passwordEncoder.encode("pasazer123");
         this.crewDefaultPasswordHash = passwordEncoder.encode("zaloga123");
     }
@@ -40,6 +44,24 @@ public class CustomUserDetailsService implements UserDetailsService {
                     .username("admin")
                     .password(adminPasswordHash)
                     .roles("ADMIN")
+                    .build();
+        }
+
+        // Konto obsługi klienta
+        if ("staff".equalsIgnoreCase(trimmed) || "obsluga".equalsIgnoreCase(trimmed)) {
+            return User.builder()
+                    .username("staff")
+                    .password(staffPasswordHash)
+                    .roles("STAFF")
+                    .build();
+        }
+
+        // Konto działu finansowego
+        if ("finanse".equalsIgnoreCase(trimmed) || "finance".equalsIgnoreCase(trimmed)) {
+            return User.builder()
+                    .username("finanse")
+                    .password(financePasswordHash)
+                    .roles("FINANCE")
                     .build();
         }
 

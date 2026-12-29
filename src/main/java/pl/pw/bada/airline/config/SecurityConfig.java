@@ -24,6 +24,9 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         .dispatcherTypeMatchers(DispatcherType.FORWARD, DispatcherType.ERROR).permitAll()
                         .requestMatchers("/", "/login", "/register", "/rezerwacja/**", "/favicon.ico", "/css/**", "/webjars/**", "/h2-console/**", "/error/**").permitAll()
+                        .requestMatchers("/admin/panel").hasAnyRole("ADMIN", "STAFF", "FINANCE")
+                        .requestMatchers("/admin/klienci/**", "/admin/loty/*/manifest").hasAnyRole("ADMIN", "STAFF")
+                        .requestMatchers("/admin/finanse/**", "/admin/taryfy/**").hasAnyRole("ADMIN", "FINANCE")
                         .requestMatchers("/admin/**").hasRole("ADMIN")
                         .requestMatchers("/pax/**").hasRole("PAX")
                         .requestMatchers("/crew/**").hasRole("CREW")

@@ -23,8 +23,10 @@ import pl.pw.bada.airline.model.Pasazer;
 import pl.pw.bada.airline.model.Pracownik;
 import pl.pw.bada.airline.model.PrzegladTechniczny;
 import pl.pw.bada.airline.model.Samolot;
+import pl.pw.bada.airline.model.Stanowisko;
 import pl.pw.bada.airline.model.Trasa;
 import pl.pw.bada.airline.model.TypSamolotu;
+import pl.pw.bada.airline.model.Zatrudnienie;
 import pl.pw.bada.airline.repository.BiletRepository;
 import pl.pw.bada.airline.repository.KonfiguracjaMiejscRepository;
 import pl.pw.bada.airline.repository.LotRepository;
@@ -34,6 +36,7 @@ import pl.pw.bada.airline.repository.PocztaRepository;
 import pl.pw.bada.airline.repository.PracownikRepository;
 import pl.pw.bada.airline.repository.PrzegladTechnicznyRepository;
 import pl.pw.bada.airline.repository.SamolotRepository;
+import pl.pw.bada.airline.repository.StanowiskoRepository;
 import pl.pw.bada.airline.repository.TrasaRepository;
 import pl.pw.bada.airline.repository.TypSamolotuRepository;
 import pl.pw.bada.airline.repository.ZatrudnienieRepository;
@@ -65,6 +68,7 @@ class AirlineFeaturesTests {
     @Autowired private TypSamolotuRepository typSamolotuRepository;
     @Autowired private KonfiguracjaMiejscRepository konfiguracjaMiejscRepository;
     @Autowired private PocztaRepository pocztaRepository;
+    @Autowired private StanowiskoRepository stanowiskoRepository;
     @Autowired private ZatrudnienieRepository zatrudnienieRepository;
     @Autowired private TrasaRepository trasaRepository;
     @Autowired private LotniskoRepository lotniskoRepository;
@@ -981,5 +985,84 @@ class AirlineFeaturesTests {
         Pasazer jan = pasazerRepository.findByEmail("jan.kowalski@example.com").orElseThrow();
         assertEquals(createdPocztaId, jan.getAdres().getIdPoczty());
         assertEquals(3, jan.getAdres().getIdKraju());
+    }
+
+    @Test
+    void salaryEditAndPositionPromotionMaintainHistory() {
+        // Salary edit rejects <= 0 and saves valid value
+        RedirectAttributesModelMap badSalaryRa = new RedirectAttributesModelMap();
+        adminController.edytujWynagrodzenieStanowiska(3, new BigDecimal("0.00"), badSalaryRa);
+        assertTrue(badSalaryRa.getFlashAttributes().containsKey("error"));
+
+        RedirectAttributesModelMap okSalaryRa = new RedirectAttributesModelMap();
+        adminController.edytujWynagrodzenieStanowiska(3, new BigDecimal("9500.00"), okSalaryRa);
+        assertTrue(okSalaryRa.getFlashAttributes().containsKey("success"));
+        Stanowisko steward = stanowiskoRepository.findById(3).orElseThrow();
+        assertEquals(0, new BigDecimal("9500.00").compareTo(steward.getWynagrodzenie()));
+
+        // Promoting First Officer (id=2, CPL-PL-2045) to Kapitan (id=1) requires ATPL
+        RedirectAttributesModelMap noAtplRa = new RedirectAttributesModelMap();
+        adminController.zmienStanowiskoPracownika(2, 1, null, noAtplRa);
+        assertTrue(noAtplRa.getFlashAttributes().containsKey("error"));
+
+        RedirectAttributesModelMap okPromoteRa = new RedirectAttributesModelMap();
+        adminController.zmienStanowiskoPracownika(2, 1, "ATPL-PL-2045", okPromoteRa);
+        assertTrue(okPromoteRa.getFlashAttributes().containsKey("success"));
+
+        List<Zatrudnienie> historia = zatrudnienieRepository.findByIdPracownika(2);
+        assertEquals(2, historia.size());
+        assertTrue(historia.stream().anyMatch(z -> z.getIdStanowiska().equals(2) && z.getDataDo() != null));
+        assertTrue(historia.stream().anyMatch(z -> z.getIdStanowiska().equals(1) && z.getDataDo() == null));
+        assertEquals("ATPL-PL-2045", pracownikRepository.findById(2).orElseThrow().getNrLicencjiLotniczej());
+    }
+
+    @Test
+    void flightManifestT7AndDeskPassengerRegistration() {
+        ConcurrentModel manifestModel = new ConcurrentModel();
+        assertEquals("admin/manifest", adminController.manifestLotu(1, manifestModel));
+        @SuppressWarnings("unchecked")
+        List<Bilet> bilety = (List<Bilet>) manifestModel.getAttribute("bilety");
+        Lot lot = (Lot) manifestModel.getAttribute("lot");
+        assertEquals(2, bilety.size());
+        assertEquals(3, lot.getZaloga().size());
+        assertEquals(0, new BigDecimal("2500.00").compareTo((BigDecimal) manifestModel.getAttribute("sumaPrzychodow")));
+        assertEquals(186, manifestModel.getAttribute("pojemnosc"));
+
+        RedirectAttributesModelMap addPaxRa = new RedirectAttributesModelMap();
+        adminController.dodajPasazera(
+                "Maja", "Krol", "maja.krol@test.pl", "CD1122334", "1994-07-07", "+48500111222",
+                "Dluga", "9", "Gdansk", "80-831", 1, addPaxRa);
+        assertTrue(addPaxRa.getFlashAttributes().containsKey("success"));
+        Pasazer maja = pasazerRepository.findByEmail("maja.krol@test.pl").orElseThrow();
+        assertEquals(1, maja.getAdres().getIdKraju());
+        assertNotNull(maja.getAdres().getIdPoczty());
+
+        RedirectAttributesModelMap dupEmailRa = new RedirectAttributesModelMap();
+        adminController.dodajPasazera(
+                "Maja2", "Krol", "maja.krol@test.pl", "CD9999999", "1994-07-07", null,
+                "Dluga", "9", "Gdansk", "80-831", 1, dupEmailRa);
+        assertTrue(dupEmailRa.getFlashAttributes().containsKey("error"));
+    }
+
+    @Test
+    void staffAndFinanceRolesAuthenticateAndRouteToPanel() {
+        UserDetails staff = userDetailsService.loadUserByUsername("staff");
+        UserDetails obsluga = userDetailsService.loadUserByUsername("obsluga");
+        assertTrue(staff.getAuthorities().stream().anyMatch(a -> a.getAuthority().equals("ROLE_STAFF")));
+        assertTrue(obsluga.getAuthorities().stream().anyMatch(a -> a.getAuthority().equals("ROLE_STAFF")));
+        assertTrue(passwordEncoder.matches("staff123", staff.getPassword()));
+
+        UserDetails finanse = userDetailsService.loadUserByUsername("finanse");
+        UserDetails finance = userDetailsService.loadUserByUsername("finance");
+        assertTrue(finanse.getAuthorities().stream().anyMatch(a -> a.getAuthority().equals("ROLE_FINANCE")));
+        assertTrue(finance.getAuthorities().stream().anyMatch(a -> a.getAuthority().equals("ROLE_FINANCE")));
+        assertTrue(passwordEncoder.matches("finanse123", finanse.getPassword()));
+
+        UsernamePasswordAuthenticationToken staffAuth = new UsernamePasswordAuthenticationToken(
+                "staff", "N/A", staff.getAuthorities());
+        UsernamePasswordAuthenticationToken financeAuth = new UsernamePasswordAuthenticationToken(
+                "finanse", "N/A", finanse.getAuthorities());
+        assertEquals("redirect:/admin/panel", homeController.dashboard(staffAuth));
+        assertEquals("redirect:/admin/panel", homeController.dashboard(financeAuth));
     }
 }
