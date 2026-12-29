@@ -23,7 +23,7 @@ public class SecurityConfig {
         http
                 .authorizeHttpRequests(auth -> auth
                         .dispatcherTypeMatchers(DispatcherType.FORWARD, DispatcherType.ERROR).permitAll()
-                        .requestMatchers("/", "/login", "/register", "/rezerwacja/**", "/favicon.ico", "/css/**", "/webjars/**", "/h2-console/**", "/error/**").permitAll()
+                        .requestMatchers("/", "/login", "/register", "/rezerwacja/**", "/favicon.ico", "/css/**", "/js/**", "/webjars/**", "/h2-console/**", "/error/**").permitAll()
                         .requestMatchers("/admin/panel").hasAnyRole("ADMIN", "STAFF", "FINANCE")
                         .requestMatchers("/admin/klienci/**", "/admin/loty/*/manifest").hasAnyRole("ADMIN", "STAFF")
                         .requestMatchers("/admin/finanse/**", "/admin/taryfy/**").hasAnyRole("ADMIN", "FINANCE")

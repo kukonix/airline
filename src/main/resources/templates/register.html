@@ -1,15 +1,11 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org">
-<head>
-    <meta charset="UTF-8">
-    <title>Rejestracja Pasażera - BADA Airlines</title>
-    <link rel="stylesheet" th:href="@{/webjars/bootstrap/5.3.3/css/bootstrap.min.css}">
-</head>
+<head th:replace="~{fragments/head :: head('Rejestracja Pasażera - BADA Airlines')}"></head>
 <body class="bg-light">
 <div th:replace="~{fragments/navbar :: navbar}"></div>
 
-<div class="container pb-5">
-    <div class="row justify-content-center">
+<div class="container pb-5 viewport-center">
+    <div class="row justify-content-center w-100 mx-auto">
         <div class="col-md-8 col-lg-6">
             <div class="card shadow-sm border-0">
                 <div class="card-header bg-primary text-white fw-bold">

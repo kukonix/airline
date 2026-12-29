@@ -1,10 +1,6 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org">
-<head>
-    <meta charset="UTF-8">
-    <title>Klienci i Rezerwacje - Admin BADA Airlines</title>
-    <link rel="stylesheet" th:href="@{/webjars/bootstrap/5.3.3/css/bootstrap.min.css}">
-</head>
+<head th:replace="~{fragments/head :: head('Klienci i Rezerwacje - Admin BADA Airlines')}"></head>
 <body class="bg-light">
 <div th:replace="~{fragments/navbar :: navbar}"></div>
 
@@ -30,8 +26,12 @@
     <div class="card shadow-sm border-0 mb-4">
         <div class="card-header bg-success text-white d-flex justify-content-between align-items-center">
             <span class="fw-bold">+ Zarejestruj nowego pasażera</span>
-            <button class="btn btn-light btn-sm fw-semibold" type="button" data-bs-toggle="collapse" data-bs-target="#dodajPasazeraCollapse">
-                Pokaż / ukryj formularz
+            <button class="btn btn-light btn-sm fw-semibold d-inline-flex align-items-center gap-1" type="button" data-bs-toggle="collapse" data-bs-target="#dodajPasazeraCollapse" aria-expanded="false">
+                <span class="icon-swap" aria-hidden="true">
+                    <svg class="icon icon-a" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></svg>
+                    <svg class="icon icon-b" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg>
+                </span>
+                <span>Pokaż / ukryj formularz</span>
             </button>
         </div>
         <div class="collapse" id="dodajPasazeraCollapse">

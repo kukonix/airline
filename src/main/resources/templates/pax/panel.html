@@ -1,10 +1,6 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org">
-<head>
-    <meta charset="UTF-8">
-    <title>Panel Pasażera - BADA Airlines</title>
-    <link rel="stylesheet" th:href="@{/webjars/bootstrap/5.3.3/css/bootstrap.min.css}">
-</head>
+<head th:replace="~{fragments/head :: head('Panel Pasażera - BADA Airlines')}"></head>
 <body class="bg-light">
 <div th:replace="~{fragments/navbar :: navbar}"></div>
 
@@ -18,7 +14,7 @@
     <div th:if="${success}" class="alert alert-success shadow-sm" th:text="${success}"></div>
     <div th:if="${error}" class="alert alert-danger shadow-sm" th:text="${error}"></div>
 
-    <div class="p-3 mb-4 bg-white rounded-3 shadow-sm border border-success">
+    <div class="hero-panel p-3 mb-4 border-start border-4 border-success">
         <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
             <div>
                 <span class="badge bg-success mb-1">Panel Pasażera (ROLE_PAX)</span>
@@ -32,9 +28,13 @@
                         Adres: <strong th:text="${pasazer.adres.ulica + ' ' + pasazer.adres.numerDomu + ', ' + (pasazer.adres.poczta != null ? pasazer.adres.poczta.kodPocztowy + ' ' : '') + pasazer.adres.miasto + (pasazer.adres.kraj != null ? ' (' + pasazer.adres.kraj.kodIso + ')' : '')}">Marszalkowska 10, Warszawa</strong>
                     </div>
                 </div>
-                <button class="btn btn-outline-success btn-sm fw-semibold" type="button"
-                        data-bs-toggle="collapse" data-bs-target="#edycjaKontaCollapse">
-                    Edytuj dane konta
+                <button class="btn btn-outline-success btn-sm fw-semibold d-inline-flex align-items-center gap-1" type="button"
+                        data-bs-toggle="collapse" data-bs-target="#edycjaKontaCollapse" aria-expanded="false">
+                    <span class="icon-swap" aria-hidden="true">
+                        <svg class="icon icon-a" viewBox="0 0 24 24"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+                        <svg class="icon icon-b" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg>
+                    </span>
+                    <span>Edytuj dane konta</span>
                 </button>
             </div>
         </div>

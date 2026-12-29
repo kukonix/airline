@@ -1,0 +1,560 @@
+/* BADA Airlines — Design System (OKLCH, dark mode depth, concentric radius, alpha borders, masked edges, blurred swaps, multiply blend, dvh) */
+
+:root,
+[data-bs-theme="light"] {
+    /* 1. OKLCH Palette — Light */
+    --brand-400: oklch(0.62 0.16 254);
+    --brand-500: oklch(0.51 0.18 256);
+    --brand-600: oklch(0.44 0.17 258);
+    --brand-700: oklch(0.36 0.15 260);
+    --accent-sky: oklch(0.68 0.13 230);
+    --accent-emerald: oklch(0.55 0.15 158);
+    --accent-emerald-dark: oklch(0.46 0.14 160);
+    --accent-amber: oklch(0.76 0.15 76);
+    --accent-amber-ink: oklch(0.34 0.08 65);
+    --accent-coral: oklch(0.58 0.19 25);
+
+    /* Surface tiers (light) */
+    --surface-0: oklch(0.968 0.008 252);
+    --surface-1: oklch(0.996 0.002 252);
+    --surface-2: oklch(0.948 0.011 252);
+    --surface-3: oklch(0.918 0.014 252);
+
+    --ink-primary: oklch(0.20 0.025 256);
+    --ink-secondary: oklch(0.45 0.022 256);
+    --ink-muted: oklch(0.53 0.018 256);
+
+    /* 8. Alpha borders */
+    --border-alpha: oklch(0.22 0.025 255 / 0.10);
+    --border-alpha-strong: oklch(0.22 0.025 255 / 0.18);
+    --highlight-top: inset 0 1px 0 oklch(1 0 0 / 0.85);
+
+    --shadow-card: 0 1px 2px oklch(0.18 0.03 256 / 0.05), 0 8px 24px -12px oklch(0.18 0.03 256 / 0.10);
+    --shadow-card-hover: 0 4px 10px oklch(0.18 0.03 256 / 0.08), 0 18px 34px -14px oklch(0.18 0.03 256 / 0.16);
+    --shadow-nav: 0 6px 24px -12px oklch(0.20 0.08 258 / 0.40);
+
+    /* 2. Concentric radii: outer = inner + padding ring */
+    --radius-inner: 0.5rem;
+    --pad-ring: 0.5rem;
+    --radius-outer: calc(var(--radius-inner) + var(--pad-ring));
+    --radius-shell: calc(var(--radius-outer) + var(--pad-ring));
+
+    /* 10. Blend tint */
+    --hero-tint: oklch(0.88 0.06 245 / 0.55);
+    --hero-blend: multiply;
+    --seat-business-bg: oklch(0.95 0.07 88);
+    --seat-business-border: oklch(0.74 0.15 76);
+    --seat-business-ink: oklch(0.38 0.09 62);
+    --seat-business-blend: multiply;
+
+    /* Map to Bootstrap 5.3 tokens */
+    --bs-body-bg: var(--surface-0);
+    --bs-body-color: var(--ink-primary);
+    --bs-secondary-color: var(--ink-secondary);
+    --bs-tertiary-bg: var(--surface-2);
+    --bs-card-bg: var(--surface-1);
+    --bs-border-color: var(--border-alpha);
+    --bs-primary: #215ec4;
+    --bs-primary-rgb: 33, 94, 196;
+    --bs-link-color: var(--brand-600);
+    --bs-link-hover-color: var(--brand-700);
+    --bs-border-radius: var(--radius-inner);
+    --bs-border-radius-sm: calc(var(--radius-inner) - 0.125rem);
+    --bs-border-radius-lg: var(--radius-outer);
+}
+
+/* 1 & 11. Dark mode with 4-tier OKLCH luminance depth */
+[data-bs-theme="dark"] {
+    --brand-400: oklch(0.72 0.14 248);
+    --brand-500: oklch(0.60 0.16 254);
+    --brand-600: oklch(0.52 0.16 256);
+    --brand-700: oklch(0.42 0.14 258);
+    --accent-sky: oklch(0.73 0.12 225);
+    --accent-emerald: oklch(0.62 0.15 158);
+    --accent-emerald-dark: oklch(0.52 0.14 160);
+    --accent-amber: oklch(0.78 0.14 78);
+    --accent-coral: oklch(0.66 0.18 24);
+
+    /* Surface tiers — increasing luminance + top inner highlight for depth */
+    --surface-0: oklch(0.145 0.015 255);
+    --surface-1: oklch(0.19 0.016 255);
+    --surface-2: oklch(0.235 0.018 255);
+    --surface-3: oklch(0.275 0.02 255);
+
+    --ink-primary: oklch(0.935 0.01 250);
+    --ink-secondary: oklch(0.74 0.015 252);
+    --ink-muted: oklch(0.63 0.015 252);
+
+    --border-alpha: oklch(1 0 0 / 0.10);
+    --border-alpha-strong: oklch(1 0 0 / 0.18);
+    --highlight-top: inset 0 1px 0 oklch(1 0 0 / 0.08);
+
+    --shadow-card: inset 0 1px 0 oklch(1 0 0 / 0.07), 0 12px 30px -14px oklch(0 0 0 / 0.65);
+    --shadow-card-hover: inset 0 1px 0 oklch(1 0 0 / 0.11), 0 20px 40px -16px oklch(0 0 0 / 0.78);
+    --shadow-nav: inset 0 -1px 0 oklch(1 0 0 / 0.10), 0 10px 28px -12px oklch(0 0 0 / 0.75);
+
+    --hero-tint: oklch(0.42 0.12 248 / 0.30);
+    --hero-blend: screen;
+    --seat-business-bg: oklch(0.32 0.07 78);
+    --seat-business-border: oklch(0.72 0.13 76);
+    --seat-business-ink: oklch(0.91 0.08 86);
+    --seat-business-blend: normal;
+
+    --bs-body-bg: var(--surface-0);
+    --bs-body-color: var(--ink-primary);
+    --bs-secondary-color: var(--ink-secondary);
+    --bs-tertiary-bg: var(--surface-2);
+    --bs-card-bg: var(--surface-1);
+    --bs-border-color: var(--border-alpha);
+    --bs-link-color: var(--brand-400);
+    --bs-link-hover-color: var(--accent-sky);
+}
+
+/* 9. Dynamic viewport */
+html {
+    color-scheme: light dark;
+}
+
+body {
+    min-height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    background-color: var(--surface-0) !important;
+    color: var(--ink-primary);
+    background-image: radial-gradient(circle at 12% 0%, oklch(0.68 0.08 245 / 0.10), transparent 42%),
+                      radial-gradient(circle at 88% 4%, oklch(0.65 0.07 195 / 0.07), transparent 38%);
+    background-attachment: fixed;
+    transition: background-color 180ms ease, color 180ms ease;
+}
+
+[data-bs-theme="dark"] body {
+    background-image: radial-gradient(circle at 15% 0%, oklch(0.42 0.11 255 / 0.18), transparent 45%),
+                      radial-gradient(circle at 85% 0%, oklch(0.35 0.09 205 / 0.12), transparent 40%);
+}
+
+.viewport-center {
+    min-height: calc(100dvh - 5.5rem);
+    display: flex;
+    align-items: center;
+}
+
+/* 4. OKLCH gradients on navbar, primary/success actions, and hero panels */
+.navbar-aviation {
+    background: linear-gradient(135deg in oklch, var(--brand-700), var(--brand-500) 60%, var(--accent-sky)) !important;
+    border-bottom: 1px solid oklch(1 0 0 / 0.14);
+    box-shadow: var(--shadow-nav);
+}
+
+[data-bs-theme="dark"] .navbar-aviation {
+    background: linear-gradient(135deg in oklch, oklch(0.21 0.05 260), oklch(0.26 0.07 254) 60%, oklch(0.24 0.06 230)) !important;
+}
+
+.hero-panel {
+    position: relative;
+    overflow: hidden;
+    background: linear-gradient(135deg in oklch, var(--surface-1), var(--surface-2) 120%) !important;
+    border: 1px solid var(--border-alpha);
+    border-radius: var(--radius-outer);
+    box-shadow: var(--shadow-card);
+}
+
+/* 10. Multiply blending accent overlay (switches to screen in dark mode) */
+.hero-panel::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: radial-gradient(ellipse 65% 110% at 96% 10%, var(--hero-tint), transparent 65%);
+    mix-blend-mode: var(--hero-blend);
+}
+
+.hero-panel > * {
+    position: relative;
+}
+
+.blend-tint {
+    mix-blend-mode: multiply;
+}
+
+[data-bs-theme="dark"] .blend-tint {
+    mix-blend-mode: screen;
+}
+
+/* Cards, modals, alerts, tables — concentric radius + alpha borders + depth */
+.card {
+    background-color: var(--surface-1);
+    border: 1px solid var(--border-alpha) !important;
+    border-radius: var(--radius-outer);
+    box-shadow: var(--shadow-card) !important;
+    overflow: hidden;
+}
+
+.card-header {
+    border-bottom: 1px solid var(--border-alpha);
+    padding-top: 0.7rem;
+    padding-bottom: 0.7rem;
+}
+
+.card-header.bg-primary {
+    background: linear-gradient(135deg in oklch, var(--brand-600), var(--brand-500)) !important;
+}
+
+.card-header.bg-success {
+    background: linear-gradient(135deg in oklch, var(--accent-emerald-dark), var(--accent-emerald)) !important;
+}
+
+.card-header.bg-dark {
+    background: linear-gradient(135deg in oklch, oklch(0.24 0.025 256), oklch(0.30 0.028 256)) !important;
+}
+
+[data-bs-theme="dark"] .card-header.bg-dark {
+    background: var(--surface-2) !important;
+    box-shadow: inset 0 1px 0 oklch(1 0 0 / 0.09);
+}
+
+.card-header.bg-secondary {
+    background-color: var(--surface-2) !important;
+    color: var(--ink-primary) !important;
+}
+
+[data-bs-theme="light"] .card-header.bg-secondary {
+    background: linear-gradient(135deg in oklch, oklch(0.45 0.025 256), oklch(0.52 0.025 256)) !important;
+    color: #fff !important;
+}
+
+.modal-content {
+    background-color: var(--surface-1);
+    border: 1px solid var(--border-alpha-strong);
+    border-radius: var(--radius-outer);
+    box-shadow: 0 24px 60px -20px oklch(0 0 0 / 0.45);
+}
+
+[data-bs-theme="dark"] .modal-content {
+    background-color: var(--surface-3);
+    box-shadow: inset 0 1px 0 oklch(1 0 0 / 0.12), 0 28px 64px -16px oklch(0 0 0 / 0.85);
+}
+
+.modal-dialog-scrollable .modal-body {
+    max-height: 65dvh;
+}
+
+.alert {
+    border: 1px solid var(--border-alpha);
+    border-radius: var(--radius-outer);
+}
+
+/* Inner concentric elements */
+.btn,
+.form-control,
+.form-select {
+    border-radius: var(--radius-inner);
+}
+
+.btn-primary {
+    background: linear-gradient(135deg in oklch, var(--brand-600), var(--brand-500));
+    border-color: oklch(0 0 0 / 0.12);
+    color: #fff;
+}
+
+.btn-primary:hover,
+.btn-primary:focus {
+    background: linear-gradient(135deg in oklch, var(--brand-700), var(--brand-600));
+    border-color: oklch(0 0 0 / 0.18);
+    color: #fff;
+}
+
+.btn-success {
+    background: linear-gradient(135deg in oklch, var(--accent-emerald-dark), var(--accent-emerald));
+    border-color: oklch(0 0 0 / 0.12);
+    color: #fff;
+}
+
+.btn-success:hover,
+.btn-success:focus {
+    background: linear-gradient(135deg in oklch, oklch(0.40 0.13 160), var(--accent-emerald-dark));
+    color: #fff;
+}
+
+.form-control,
+.form-select {
+    background-color: var(--surface-1);
+    color: var(--ink-primary);
+    border-color: var(--border-alpha-strong);
+}
+
+[data-bs-theme="dark"] .form-control,
+[data-bs-theme="dark"] .form-select {
+    background-color: var(--surface-2);
+    box-shadow: inset 0 1px 2px oklch(0 0 0 / 0.25);
+}
+
+.form-control:focus,
+.form-select:focus {
+    background-color: var(--surface-1);
+    color: var(--ink-primary);
+    border-color: var(--brand-400);
+    box-shadow: 0 0 0 0.2rem oklch(0.55 0.18 256 / 0.22);
+}
+
+[data-bs-theme="dark"] .form-control:focus,
+[data-bs-theme="dark"] .form-select:focus {
+    background-color: var(--surface-3);
+}
+
+/* Dark mode overrides for hardcoded Bootstrap utility classes */
+[data-bs-theme="dark"] .bg-white,
+[data-bs-theme="dark"] .bg-light:not(.badge) {
+    background-color: var(--surface-1) !important;
+    color: var(--ink-primary) !important;
+}
+
+[data-bs-theme="dark"] .form-control.bg-white,
+[data-bs-theme="dark"] .form-control.bg-light,
+[data-bs-theme="dark"] .p-2.bg-light,
+[data-bs-theme="dark"] .p-3.bg-light,
+[data-bs-theme="dark"] #recznaZalogaBox {
+    background-color: var(--surface-2) !important;
+    border-color: var(--border-alpha) !important;
+    color: var(--ink-primary) !important;
+}
+
+[data-bs-theme="dark"] .badge.bg-light {
+    background-color: var(--surface-3) !important;
+    color: var(--ink-primary) !important;
+    border-color: var(--border-alpha-strong) !important;
+}
+
+[data-bs-theme="dark"] .table {
+    --bs-table-bg: transparent;
+    --bs-table-color: var(--ink-primary);
+    --bs-table-border-color: var(--border-alpha);
+    --bs-table-hover-bg: oklch(1 0 0 / 0.045);
+    --bs-table-hover-color: var(--ink-primary);
+}
+
+[data-bs-theme="dark"] .table-light {
+    --bs-table-bg: var(--surface-2);
+    --bs-table-color: var(--ink-secondary);
+    --bs-table-border-color: var(--border-alpha);
+}
+
+[data-bs-theme="dark"] .alert-light {
+    background-color: var(--surface-2);
+    border-color: var(--border-alpha);
+    color: var(--ink-primary);
+}
+
+[data-bs-theme="dark"] .text-dark:not(.badge):not(.btn-warning):not(.bg-warning):not(.bg-info) {
+    color: var(--ink-primary) !important;
+}
+
+[data-bs-theme="dark"] .card-header.bg-info.text-dark {
+    color: oklch(0.16 0.02 250) !important;
+}
+
+.border,
+.border-top,
+.border-bottom,
+.border-start,
+.border-end {
+    border-color: var(--border-alpha) !important;
+}
+
+/* Preserve colored accent left borders on KPI/header cards */
+.border-primary { border-color: var(--brand-500) !important; }
+.border-success { border-color: var(--accent-emerald) !important; }
+.border-warning { border-color: var(--accent-amber) !important; }
+.border-danger { border-color: var(--accent-coral) !important; }
+.border-info { border-color: var(--accent-sky) !important; }
+
+/* Admin tiles */
+.admin-tile {
+    transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 180ms ease, border-color 180ms ease;
+}
+
+.admin-tile:hover {
+    transform: translateY(-4px);
+    box-shadow: var(--shadow-card-hover) !important;
+    border-color: var(--border-alpha-strong) !important;
+}
+
+/* 5. Matched icon weight */
+.icon {
+    width: 1.15em;
+    height: 1.15em;
+    stroke: currentColor;
+    stroke-width: 1.75;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    fill: none;
+    vertical-align: -0.18em;
+    flex-shrink: 0;
+}
+
+.icon-lg {
+    width: 1.75rem;
+    height: 1.75rem;
+    stroke: currentColor;
+    stroke-width: 1.65;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    fill: none;
+    flex-shrink: 0;
+}
+
+/* 7. Blurred icon swaps */
+.icon-swap {
+    position: relative;
+    display: inline-grid;
+    place-items: center;
+    width: 1.15em;
+    height: 1.15em;
+    vertical-align: -0.18em;
+}
+
+.icon-swap > svg {
+    grid-area: 1 / 1;
+    transition: opacity 240ms cubic-bezier(0.22, 1, 0.36, 1),
+                transform 240ms cubic-bezier(0.22, 1, 0.36, 1),
+                filter 240ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.icon-swap .icon-b {
+    opacity: 0;
+    transform: scale(0.75) rotate(-18deg);
+    filter: blur(4px);
+}
+
+[data-bs-theme="dark"] .btn-theme-toggle .icon-swap .icon-a,
+[aria-expanded="true"] .icon-swap .icon-a {
+    opacity: 0;
+    transform: scale(0.75) rotate(18deg);
+    filter: blur(4px);
+}
+
+[data-bs-theme="dark"] .btn-theme-toggle .icon-swap .icon-b,
+[aria-expanded="true"] .icon-swap .icon-b {
+    opacity: 1;
+    transform: scale(1) rotate(0deg);
+    filter: blur(0);
+}
+
+.btn-theme-toggle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2rem;
+    height: 2rem;
+    padding: 0;
+    color: #fff;
+    background-color: oklch(1 0 0 / 0.14);
+    border: 1px solid oklch(1 0 0 / 0.24);
+    border-radius: var(--radius-inner);
+}
+
+.btn-theme-toggle:hover,
+.btn-theme-toggle:focus {
+    color: #fff;
+    background-color: oklch(1 0 0 / 0.24);
+    border-color: oklch(1 0 0 / 0.36);
+}
+
+/* 6. Masked edges on scrollable containers */
+.table-responsive.mask-start {
+    -webkit-mask-image: linear-gradient(to right, transparent, black 20px, black 100%);
+    mask-image: linear-gradient(to right, transparent, black 20px, black 100%);
+}
+
+.table-responsive.mask-end {
+    -webkit-mask-image: linear-gradient(to right, black 0%, black calc(100% - 20px), transparent);
+    mask-image: linear-gradient(to right, black 0%, black calc(100% - 20px), transparent);
+}
+
+.table-responsive.mask-start.mask-end {
+    -webkit-mask-image: linear-gradient(to right, transparent, black 20px, black calc(100% - 20px), transparent);
+    mask-image: linear-gradient(to right, transparent, black 20px, black calc(100% - 20px), transparent);
+}
+
+.scroll-mask-y.mask-start {
+    -webkit-mask-image: linear-gradient(to bottom, transparent, black 18px, black 100%);
+    mask-image: linear-gradient(to bottom, transparent, black 18px, black 100%);
+}
+
+.scroll-mask-y.mask-end {
+    -webkit-mask-image: linear-gradient(to bottom, black 0%, black calc(100% - 18px), transparent);
+    mask-image: linear-gradient(to bottom, black 0%, black calc(100% - 18px), transparent);
+}
+
+.scroll-mask-y.mask-start.mask-end {
+    -webkit-mask-image: linear-gradient(to bottom, transparent, black 18px, black calc(100% - 18px), transparent);
+    mask-image: linear-gradient(to bottom, transparent, black 18px, black calc(100% - 18px), transparent);
+}
+
+/* Consolidated cabin seat map */
+.fuselage {
+    background: linear-gradient(180deg in oklch, var(--surface-2), var(--surface-1) 30%);
+    border: 2px solid var(--border-alpha-strong);
+    border-top-left-radius: 110px;
+    border-top-right-radius: 110px;
+    border-bottom-left-radius: var(--radius-shell);
+    border-bottom-right-radius: var(--radius-shell);
+    padding: 36px 18px 24px 18px;
+    max-width: 340px;
+    margin: 0 auto;
+    box-shadow: var(--shadow-card);
+}
+
+.seat-btn {
+    width: 40px;
+    height: 36px;
+    font-size: 0.75rem;
+    font-weight: 600;
+    padding: 0;
+    border-radius: var(--radius-inner) var(--radius-inner) 4px 4px;
+}
+
+.seat-business {
+    border-color: var(--seat-business-border);
+    color: var(--seat-business-ink);
+    background-color: var(--seat-business-bg);
+    mix-blend-mode: var(--seat-business-blend);
+}
+
+.seat-business:hover:not(:disabled) {
+    background-color: var(--accent-amber);
+    color: oklch(0.18 0.03 60);
+    mix-blend-mode: normal;
+}
+
+.seat-selected {
+    background: linear-gradient(135deg in oklch, var(--accent-emerald-dark), var(--accent-emerald)) !important;
+    border-color: var(--accent-emerald-dark) !important;
+    color: #ffffff !important;
+    transform: scale(1.06);
+    mix-blend-mode: normal !important;
+}
+
+.aisle-label {
+    width: 28px;
+    text-align: center;
+    font-size: 0.72rem;
+    color: var(--ink-muted);
+    font-weight: 700;
+}
+
+.cabin-grid {
+    display: grid;
+    grid-template-columns: auto 28px auto;
+    gap: 4px;
+    justify-content: center;
+    align-items: center;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        transition-duration: 0.01ms !important;
+        animation-duration: 0.01ms !important;
+    }
+}

@@ -1,10 +1,6 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
-<head>
-    <meta charset="UTF-8">
-    <title>Manifest lotu - BADA Airlines</title>
-    <link rel="stylesheet" th:href="@{/webjars/bootstrap/5.3.3/css/bootstrap.min.css}">
-</head>
+<head th:replace="~{fragments/head :: head('Manifest lotu - BADA Airlines')}"></head>
 <body class="bg-light">
 <div th:replace="~{fragments/navbar :: navbar}"></div>
 
@@ -27,7 +23,10 @@
                     <span th:text="${#temporals.format(lot.planowanyOdlot, 'yyyy-MM-dd HH:mm') + ' → ' + #temporals.format(lot.planowanyPrzylot, 'HH:mm')}"></span>
                     ·
                     <span th:text="${lot.samolot.numerRejestracyjny + ' (' + lot.samolot.typSamolotu.producent + ' ' + lot.samolot.typSamolotu.model + ')'}"></span>
-                    · Status: <strong th:text="${lot.statusLotu}">L</strong>
+                    · Status:
+                    <span class="badge"
+                          th:classappend="${lot.statusLotu == 'L'} ? 'bg-secondary' : (${lot.statusLotu == 'T'} ? 'bg-info text-dark' : (${lot.statusLotu == 'S'} ? 'bg-warning text-dark' : (${lot.statusLotu == 'O'} ? 'bg-danger' : 'bg-primary')))"
+                          th:text="${lot.statusLotu == 'L' ? 'Wylądował' : (lot.statusLotu == 'T' ? 'W trakcie' : (lot.statusLotu == 'S' ? 'Opóźniony' : (lot.statusLotu == 'O' ? 'Odwołany' : 'Planowany')))}">L</span>
                 </div>
             </div>
             <div class="d-flex gap-3 text-end">

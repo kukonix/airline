@@ -1,61 +1,6 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org">
-<head>
-    <meta charset="UTF-8">
-    <title>Rezerwacja z przesiadką - BADA Airlines</title>
-    <link rel="stylesheet" th:href="@{/webjars/bootstrap/5.3.3/css/bootstrap.min.css}">
-    <style>
-        .fuselage {
-            background: #ffffff;
-            border: 3px solid #cbd5e1;
-            border-top-left-radius: 110px;
-            border-top-right-radius: 110px;
-            border-bottom-left-radius: 28px;
-            border-bottom-right-radius: 28px;
-            padding: 36px 18px 24px 18px;
-            max-width: 340px;
-            margin: 0 auto;
-            box-shadow: 0 8px 20px rgba(0,0,0,0.06);
-        }
-        .seat-btn {
-            width: 40px;
-            height: 36px;
-            font-size: 0.75rem;
-            font-weight: 600;
-            padding: 0;
-            border-radius: 6px 6px 2px 2px;
-        }
-        .seat-business {
-            border-color: #f59e0b;
-            color: #92400e;
-            background-color: #fef3c7;
-        }
-        .seat-business:hover:not(:disabled) {
-            background-color: #f59e0b;
-            color: #fff;
-        }
-        .seat-selected {
-            background-color: #198754 !important;
-            border-color: #146c43 !important;
-            color: #ffffff !important;
-            transform: scale(1.06);
-        }
-        .aisle-label {
-            width: 28px;
-            text-align: center;
-            font-size: 0.72rem;
-            color: #64748b;
-            font-weight: 700;
-        }
-        .cabin-grid {
-            display: grid;
-            grid-template-columns: auto 28px auto;
-            gap: 4px;
-            justify-content: center;
-            align-items: center;
-        }
-    </style>
-</head>
+<head th:replace="~{fragments/head :: head('Rezerwacja z przesiadką - BADA Airlines')}"></head>
 <body class="bg-light">
 <div th:replace="~{fragments/navbar :: navbar}"></div>
 

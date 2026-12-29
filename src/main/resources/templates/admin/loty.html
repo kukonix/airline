@@ -1,10 +1,6 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org">
-<head>
-    <meta charset="UTF-8">
-    <title>Loty, Trasy i Załogi - Admin BADA Airlines</title>
-    <link rel="stylesheet" th:href="@{/webjars/bootstrap/5.3.3/css/bootstrap.min.css}">
-</head>
+<head th:replace="~{fragments/head :: head('Loty, Trasy i Załogi - Admin BADA Airlines')}"></head>
 <body class="bg-light">
 <div th:replace="~{fragments/navbar :: navbar}"></div>
 
@@ -127,7 +123,7 @@
                                 </option>
                             </select>
                             <div id="zasiegAlert" class="text-danger small fw-bold mt-1 d-none">
-                                ⚠️ Wybrany samolot ma za mały zasięg na tę trasę!
+                                Wybrany samolot ma za mały zasięg na tę trasę!
                             </div>
                         </div>
 
@@ -206,7 +202,7 @@
                                     <label class="form-check-label small" for="autoZalogaCheck">Dobierz automatycznie</label>
                                 </div>
                             </div>
-                            <div id="recznaZalogaBox" class="border rounded p-2 bg-light small" style="max-height: 155px; overflow-y: auto;">
+                            <div id="recznaZalogaBox" class="border rounded p-2 bg-light small scroll-mask-y" style="max-height: 155px; overflow-y: auto;">
                                 <div class="fw-bold text-primary mb-1" th:if="${!#lists.isEmpty(piloci)}">Kokpit (Piloci)</div>
                                 <div th:each="p : ${piloci}" class="form-check">
                                     <input class="form-check-input" type="checkbox" name="zalogaIds" th:value="${p.id}" th:id="'add-crew-' + ${p.id}">
@@ -371,7 +367,7 @@
                         </h5>
                         <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
                     </div>
-                    <div class="modal-body">
+                    <div class="modal-body scroll-mask-y">
                         <div class="alert alert-info py-2 small">
                             Samolot <strong th:text="${lot.samolot.typSamolotu.producent + ' ' + lot.samolot.typSamolotu.model}"></strong>
                             wymaga min. <strong th:text="${lot.samolot.typSamolotu.wymaganaZaloga}">4</strong> członków załogi (zalecany Kapitan).

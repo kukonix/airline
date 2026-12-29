@@ -1,10 +1,6 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org">
-<head>
-  <meta charset="UTF-8">
-  <title>Flota Samolotów - Admin BADA Airlines</title>
-  <link rel="stylesheet" th:href="@{/webjars/bootstrap/5.3.3/css/bootstrap.min.css}">
-</head>
+<head th:replace="~{fragments/head :: head('Flota Samolotów - Admin BADA Airlines')}"></head>
 <body class="bg-light">
 <div th:replace="~{fragments/navbar :: navbar}"></div>
 
@@ -168,7 +164,10 @@
     <!-- Formularz 2: Wyślij samolot na przegląd -->
     <div class="col-lg-6">
       <div class="card shadow-sm border-0 h-100">
-        <div class="card-header bg-warning text-dark fw-bold">🔧 Wyślij samolot na przegląd techniczny</div>
+        <div class="card-header bg-warning text-dark fw-bold d-flex align-items-center gap-2">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>
+          <span>Wyślij samolot na przegląd techniczny</span>
+        </div>
         <div class="card-body">
           <form th:action="@{/admin/flota/przeglad}" method="post" class="row g-3">
             <div class="col-md-6">

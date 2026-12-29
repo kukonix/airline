@@ -1,15 +1,11 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org">
-<head>
-    <meta charset="UTF-8">
-    <title>Nie znaleziono strony (404) - BADA Airlines</title>
-    <link rel="stylesheet" th:href="@{/webjars/bootstrap/5.3.3/css/bootstrap.min.css}">
-</head>
+<head th:replace="~{fragments/head :: head('Nie znaleziono strony (404) - BADA Airlines')}"></head>
 <body class="bg-light">
 <div th:replace="~{fragments/navbar :: navbar}"></div>
 
-<div class="container text-center mt-5" style="max-width: 600px;">
-    <div class="card border-danger shadow-sm">
+<div class="container text-center pb-5 viewport-center">
+    <div class="card border-danger shadow-sm mx-auto w-100" style="max-width: 600px;">
         <div class="card-body p-5">
             <h1 class="display-4 text-danger fw-bold">404</h1>
             <h4 class="mb-3">Nie znaleziono strony</h4>
