@@ -86,6 +86,17 @@ CREATE TABLE IF NOT EXISTS Klasy_Podrozy (
                                CONSTRAINT CHK_Klasy_Posilek CHECK (Czy_posilek_w_cenie IN ('T', 'N'))
 );
 
+CREATE TABLE IF NOT EXISTS Cennik (
+                               ID_cennika INTEGER NOT NULL,
+                               Stawka_bazowa NUMBER(10, 2) NOT NULL,
+                               Stawka_za_km NUMBER(10, 4) NOT NULL,
+                               Mnoznik_business NUMBER(6, 2) NOT NULL,
+                               CONSTRAINT PK_Cennik PRIMARY KEY (ID_cennika),
+                               CONSTRAINT CHK_Cennik_Bazowa CHECK (Stawka_bazowa >= 0),
+                               CONSTRAINT CHK_Cennik_Km CHECK (Stawka_za_km >= 0),
+                               CONSTRAINT CHK_Cennik_Mnoznik CHECK (Mnoznik_business >= 1)
+);
+
 CREATE TABLE IF NOT EXISTS Konfiguracje_Miejsc (
                                      ID_typu INTEGER NOT NULL,
                                      ID_klasy INTEGER NOT NULL,

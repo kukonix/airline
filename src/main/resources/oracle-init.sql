@@ -92,6 +92,17 @@ CREATE TABLE Klasy_Podrozy (
     CONSTRAINT CHK_Klasy_Posilek CHECK (Czy_posilek_w_cenie IN ('T', 'N'))
 );
 
+CREATE TABLE Cennik (
+    ID_cennika       INTEGER       NOT NULL,
+    Stawka_bazowa    NUMBER(10, 2) NOT NULL,
+    Stawka_za_km     NUMBER(10, 4) NOT NULL,
+    Mnoznik_business NUMBER(6, 2)  NOT NULL,
+    CONSTRAINT PK_Cennik PRIMARY KEY (ID_cennika),
+    CONSTRAINT CHK_Cennik_Bazowa CHECK (Stawka_bazowa >= 0),
+    CONSTRAINT CHK_Cennik_Km CHECK (Stawka_za_km >= 0),
+    CONSTRAINT CHK_Cennik_Mnoznik CHECK (Mnoznik_business >= 1)
+);
+
 CREATE TABLE Konfiguracje_Miejsc (
     ID_typu       INTEGER NOT NULL,
     ID_klasy      INTEGER NOT NULL,
@@ -351,6 +362,8 @@ INSERT INTO Typy_Samolotow VALUES (2, 'Embraer', '195', 829, 4260, 4);
 
 INSERT INTO Klasy_Podrozy VALUES (1, 'Economy', 23, 'N');
 INSERT INTO Klasy_Podrozy VALUES (2, 'Business', 32, 'T');
+
+INSERT INTO Cennik VALUES (1, 350.00, 0.30, 2.20);
 
 INSERT INTO Konfiguracje_Miejsc VALUES (1, 1, 168);
 INSERT INTO Konfiguracje_Miejsc VALUES (1, 2, 18);

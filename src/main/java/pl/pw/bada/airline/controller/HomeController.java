@@ -53,9 +53,10 @@ public class HomeController {
     }
 
     private void dodajStawkiTaryfowe(Model model) {
-        model.addAttribute("stawkaBazowa", AdminController.STAWKA_BAZOWA_PLN);
-        model.addAttribute("stawkaZaKm", AdminController.STAWKA_ZA_KM_PLN);
-        model.addAttribute("mnoznikBusiness", AdminController.MNOZNIK_BUSINESS);
+        Cennik cennik = airlineLogicService.pobierzCennik();
+        model.addAttribute("stawkaBazowa", cennik.getStawkaBazowa());
+        model.addAttribute("stawkaZaKm", cennik.getStawkaZaKm());
+        model.addAttribute("mnoznikBusiness", cennik.getMnoznikBusiness());
     }
 
     private void dodajDaneWyszukiwarki(Integer odlotId, Integer przylotId, String data, boolean przesiadki, Model model) {

@@ -32,6 +32,8 @@ INSERT INTO Typy_Samolotow VALUES (2, 'Embraer', '195', 829, 4260, 4);
 INSERT INTO Klasy_Podrozy VALUES (1, 'Economy', 23, 'N');
 INSERT INTO Klasy_Podrozy VALUES (2, 'Business', 32, 'T');
 
+INSERT INTO Cennik VALUES (1, 350.00, 0.30, 2.20);
+
 INSERT INTO Konfiguracje_Miejsc VALUES (1, 1, 168);
 INSERT INTO Konfiguracje_Miejsc VALUES (1, 2, 18);
 INSERT INTO Konfiguracje_Miejsc VALUES (2, 1, 106);

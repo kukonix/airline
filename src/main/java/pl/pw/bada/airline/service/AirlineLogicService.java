@@ -1,8 +1,8 @@
 package pl.pw.bada.airline.service;
 
 import org.springframework.stereotype.Service;
-import pl.pw.bada.airline.controller.AdminController;
 import pl.pw.bada.airline.model.*;
+import pl.pw.bada.airline.repository.CennikRepository;
 import pl.pw.bada.airline.repository.KonfiguracjaMiejscRepository;
 import pl.pw.bada.airline.repository.KrajRepository;
 import pl.pw.bada.airline.repository.PocztaRepository;
@@ -94,13 +94,24 @@ public class AirlineLogicService {
     private final KonfiguracjaMiejscRepository konfiguracjaMiejscRepository;
     private final PocztaRepository pocztaRepository;
     private final KrajRepository krajRepository;
+    private final CennikRepository cennikRepository;
 
     public AirlineLogicService(KonfiguracjaMiejscRepository konfiguracjaMiejscRepository,
                                PocztaRepository pocztaRepository,
-                               KrajRepository krajRepository) {
+                               KrajRepository krajRepository,
+                               CennikRepository cennikRepository) {
         this.konfiguracjaMiejscRepository = konfiguracjaMiejscRepository;
         this.pocztaRepository = pocztaRepository;
         this.krajRepository = krajRepository;
+        this.cennikRepository = cennikRepository;
+    }
+
+    public Cennik pobierzCennik() {
+        return cennikRepository.findById(1).orElseGet(() -> new Cennik(1, 350.0, 0.30, 2.2));
+    }
+
+    public Cennik zapiszCennik(double stawkaBazowa, double stawkaZaKm, double mnoznikBusiness) {
+        return cennikRepository.save(new Cennik(1, stawkaBazowa, stawkaZaKm, mnoznikBusiness));
     }
 
     public List<RzadMiejsc> zbudujMapeKabiny(TypSamolotu typ) {
@@ -186,15 +197,17 @@ public class AirlineLogicService {
     }
 
     public BigDecimal obliczCeneBiletu(int dystansKm, String nazwaKlasy) {
-        double base = AdminController.STAWKA_BAZOWA_PLN + dystansKm * AdminController.STAWKA_ZA_KM_PLN;
+        Cennik c = pobierzCennik();
+        double base = c.getStawkaBazowa() + dystansKm * c.getStawkaZaKm();
         if ("Business".equalsIgnoreCase(nazwaKlasy)) {
-            base *= AdminController.MNOZNIK_BUSINESS;
+            base *= c.getMnoznikBusiness();
         }
         return BigDecimal.valueOf(Math.round(base * 100.0) / 100.0);
     }
 
     public double obliczCeneBazowa(int dystansKm) {
-        double base = AdminController.STAWKA_BAZOWA_PLN + dystansKm * AdminController.STAWKA_ZA_KM_PLN;
+        Cennik c = pobierzCennik();
+        double base = c.getStawkaBazowa() + dystansKm * c.getStawkaZaKm();
         return Math.round(base * 100.0) / 100.0;
     }
 

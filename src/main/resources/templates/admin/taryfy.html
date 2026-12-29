@@ -13,6 +13,7 @@
     <h2 class="h4 fw-bold text-primary mb-4">Zarządzanie Taryfami i Klasami Podróży</h2>
 
     <div th:if="${success}" class="alert alert-success" th:text="${success}"></div>
+    <div th:if="${error}" class="alert alert-danger" th:text="${error}"></div>
 
     <div class="row g-4">
         <div class="col-lg-5">
@@ -22,15 +23,15 @@
                     <form th:action="@{/admin/taryfy/cennik}" method="post" class="row g-3">
                         <div class="col-12">
                             <label class="form-label">Opłata bazowa startowa (PLN)</label>
-                            <input type="number" step="10" name="stawkaBazowa" class="form-control" th:value="${stawkaBazowa}" required>
+                            <input type="number" step="10" min="0" name="stawkaBazowa" class="form-control" th:value="${stawkaBazowa}" required>
                         </div>
                         <div class="col-12">
                             <label class="form-label">Stawka za każdy 1 km trasy (PLN/km)</label>
-                            <input type="number" step="0.05" name="stawkaZaKm" class="form-control" th:value="${stawkaZaKm}" required>
+                            <input type="number" step="0.05" min="0" name="stawkaZaKm" class="form-control" th:value="${stawkaZaKm}" required>
                         </div>
                         <div class="col-12">
                             <label class="form-label">Mnożnik ceny dla klasy Business (np. 2.2)</label>
-                            <input type="number" step="0.1" name="mnoznikBusiness" class="form-control" th:value="${mnoznikBusiness}" required>
+                            <input type="number" step="0.1" min="1" name="mnoznikBusiness" class="form-control" th:value="${mnoznikBusiness}" required>
                         </div>
                         <div class="col-12">
                             <button type="submit" class="btn btn-primary w-100">Zapisz nowy cennik</button>

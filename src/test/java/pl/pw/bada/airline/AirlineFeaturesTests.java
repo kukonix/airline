@@ -16,6 +16,7 @@ import pl.pw.bada.airline.controller.AdminController;
 import pl.pw.bada.airline.controller.CrewController;
 import pl.pw.bada.airline.controller.HomeController;
 import pl.pw.bada.airline.model.Bilet;
+import pl.pw.bada.airline.model.Cennik;
 import pl.pw.bada.airline.model.KonfiguracjaMiejsc;
 import pl.pw.bada.airline.model.Lot;
 import pl.pw.bada.airline.model.Lotnisko;
@@ -28,6 +29,7 @@ import pl.pw.bada.airline.model.Trasa;
 import pl.pw.bada.airline.model.TypSamolotu;
 import pl.pw.bada.airline.model.Zatrudnienie;
 import pl.pw.bada.airline.repository.BiletRepository;
+import pl.pw.bada.airline.repository.CennikRepository;
 import pl.pw.bada.airline.repository.KonfiguracjaMiejscRepository;
 import pl.pw.bada.airline.repository.LotRepository;
 import pl.pw.bada.airline.repository.LotniskoRepository;
@@ -63,6 +65,7 @@ class AirlineFeaturesTests {
     @Autowired private PracownikRepository pracownikRepository;
     @Autowired private PasazerRepository pasazerRepository;
     @Autowired private BiletRepository biletRepository;
+    @Autowired private CennikRepository cennikRepository;
     @Autowired private PrzegladTechnicznyRepository przegladRepository;
     @Autowired private SamolotRepository samolotRepository;
     @Autowired private TypSamolotuRepository typSamolotuRepository;
@@ -160,23 +163,23 @@ class AirlineFeaturesTests {
 
     @Test
     void ticketPriceReflectsAdminTariffs() {
-        double origBase = AdminController.STAWKA_BAZOWA_PLN;
-        double origKm = AdminController.STAWKA_ZA_KM_PLN;
-        double origMult = AdminController.MNOZNIK_BUSINESS;
-        try {
-            AdminController.STAWKA_BAZOWA_PLN = 400.0;
-            AdminController.STAWKA_ZA_KM_PLN = 0.50;
-            AdminController.MNOZNIK_BUSINESS = 2.0;
+        RedirectAttributesModelMap badRa = new RedirectAttributesModelMap();
+        adminController.aktualizujCennik(400.0, 0.50, 0.5, badRa);
+        assertTrue(badRa.getFlashAttributes().containsKey("error"));
 
-            BigDecimal eco = airlineLogicService.obliczCeneBiletu(100, "Economy");
-            BigDecimal biz = airlineLogicService.obliczCeneBiletu(100, "Business");
-            assertEquals(0, new BigDecimal("450.00").compareTo(eco));
-            assertEquals(0, new BigDecimal("900.00").compareTo(biz));
-        } finally {
-            AdminController.STAWKA_BAZOWA_PLN = origBase;
-            AdminController.STAWKA_ZA_KM_PLN = origKm;
-            AdminController.MNOZNIK_BUSINESS = origMult;
-        }
+        RedirectAttributesModelMap okRa = new RedirectAttributesModelMap();
+        adminController.aktualizujCennik(400.0, 0.50, 2.0, okRa);
+        assertTrue(okRa.getFlashAttributes().containsKey("success"));
+
+        Cennik saved = cennikRepository.findById(1).orElseThrow();
+        assertEquals(400.0, saved.getStawkaBazowa(), 0.001);
+        assertEquals(0.50, saved.getStawkaZaKm(), 0.001);
+        assertEquals(2.0, saved.getMnoznikBusiness(), 0.001);
+
+        BigDecimal eco = airlineLogicService.obliczCeneBiletu(100, "Economy");
+        BigDecimal biz = airlineLogicService.obliczCeneBiletu(100, "Business");
+        assertEquals(0, new BigDecimal("450.00").compareTo(eco));
+        assertEquals(0, new BigDecimal("900.00").compareTo(biz));
     }
 
     @Test

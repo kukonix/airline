@@ -28,9 +28,6 @@ import java.util.stream.Collectors;
 @RequestMapping("/admin")
 public class AdminController {
 
-    public static double STAWKA_BAZOWA_PLN = 350.0;
-    public static double STAWKA_ZA_KM_PLN = 0.30;
-    public static double MNOZNIK_BUSINESS = 2.2;
     private static final Set<String> DOZWOLONE_STATUSY_LOTU = Set.of("P", "T", "L", "S", "O");
 
     private final SamolotRepository samolotRepository;
@@ -931,10 +928,11 @@ public class AdminController {
     // 5. MODUŁ TARYF I KLAS PODRÓŻY
     @GetMapping("/taryfy")
     public String taryfy(Model model) {
+        Cennik cennik = airlineLogicService.pobierzCennik();
         model.addAttribute("klasy", klasaPodrozyRepository.findAll());
-        model.addAttribute("stawkaBazowa", STAWKA_BAZOWA_PLN);
-        model.addAttribute("stawkaZaKm", STAWKA_ZA_KM_PLN);
-        model.addAttribute("mnoznikBusiness", MNOZNIK_BUSINESS);
+        model.addAttribute("stawkaBazowa", cennik.getStawkaBazowa());
+        model.addAttribute("stawkaZaKm", cennik.getStawkaZaKm());
+        model.addAttribute("mnoznikBusiness", cennik.getMnoznikBusiness());
         return "admin/taryfy";
     }
 
@@ -943,10 +941,12 @@ public class AdminController {
                                    @RequestParam double stawkaZaKm,
                                    @RequestParam double mnoznikBusiness,
                                    RedirectAttributes ra) {
-        STAWKA_BAZOWA_PLN = stawkaBazowa;
-        STAWKA_ZA_KM_PLN = stawkaZaKm;
-        MNOZNIK_BUSINESS = mnoznikBusiness;
-        ra.addFlashAttribute("success", "Zaktualizowano globalne stawki taryfowe dla nowych rezerwacji.");
+        if (stawkaBazowa < 0 || stawkaZaKm < 0 || mnoznikBusiness < 1.0) {
+            ra.addFlashAttribute("error", "Nieprawidłowe stawki (opłata i stawka za km ≥ 0, mnożnik Business ≥ 1.0).");
+            return "redirect:/admin/taryfy";
+        }
+        airlineLogicService.zapiszCennik(stawkaBazowa, stawkaZaKm, mnoznikBusiness);
+        ra.addFlashAttribute("success", "Zaktualizowano i zapisano w bazie globalne stawki taryfowe.");
         return "redirect:/admin/taryfy";
     }
 
