@@ -47,6 +47,13 @@
             color: #64748b;
             font-weight: 700;
         }
+        .cabin-grid {
+            display: grid;
+            grid-template-columns: auto 28px auto;
+            gap: 4px;
+            justify-content: center;
+            align-items: center;
+        }
     </style>
 </head>
 <body class="bg-light">
@@ -120,28 +127,34 @@
                     <div class="fuselage">
                         <div class="text-center text-muted small fw-bold mb-3">▲ KOKPIT / PRZÓD SAMOLOTU ▲</div>
 
-                        <div th:each="rzad : ${kabina}" class="d-flex justify-content-center align-items-center gap-1 mb-1">
-                            <button type="button"
-                                    th:each="seat : ${rzad.lewaStrona}"
-                                    th:text="${seat}"
-                                    th:data-seat="${seat}"
-                                    th:data-klasa="${rzad.klasaId}"
-                                    th:disabled="${#lists.contains(zajeteMiejsca, seat)}"
-                                    th:classappend="${#lists.contains(zajeteMiejsca, seat)} ? 'btn btn-danger seat-btn' : (${seat == bilet.nrMiejsca} ? 'btn seat-selected seat-btn' : (${rzad.klasaId == 2} ? 'btn seat-business seat-btn' : 'btn btn-outline-primary seat-btn'))"
-                                    onclick="wybierzMiejsce(this)">
-                            </button>
+                        <div class="cabin-grid">
+                            <th:block th:each="rzad : ${kabina}">
+                                <div class="d-flex justify-content-start gap-1">
+                                    <button type="button"
+                                            th:each="seat : ${rzad.lewaStrona}"
+                                            th:text="${seat}"
+                                            th:data-seat="${seat}"
+                                            th:data-klasa="${rzad.klasaId}"
+                                            th:disabled="${#lists.contains(zajeteMiejsca, seat)}"
+                                            th:classappend="${#lists.contains(zajeteMiejsca, seat)} ? 'btn btn-danger seat-btn' : (${seat == bilet.nrMiejsca} ? 'btn seat-selected seat-btn' : (${rzad.klasaId == 2} ? 'btn seat-business seat-btn' : 'btn btn-outline-primary seat-btn'))"
+                                            onclick="wybierzMiejsce(this)">
+                                    </button>
+                                </div>
 
-                            <div class="aisle-label" th:text="${rzad.numerRzedu}">1</div>
+                                <div class="aisle-label" th:text="${rzad.numerRzedu}">1</div>
 
-                            <button type="button"
-                                    th:each="seat : ${rzad.prawaStrona}"
-                                    th:text="${seat}"
-                                    th:data-seat="${seat}"
-                                    th:data-klasa="${rzad.klasaId}"
-                                    th:disabled="${#lists.contains(zajeteMiejsca, seat)}"
-                                    th:classappend="${#lists.contains(zajeteMiejsca, seat)} ? 'btn btn-danger seat-btn' : (${seat == bilet.nrMiejsca} ? 'btn seat-selected seat-btn' : (${rzad.klasaId == 2} ? 'btn seat-business seat-btn' : 'btn btn-outline-primary seat-btn'))"
-                                    onclick="wybierzMiejsce(this)">
-                            </button>
+                                <div class="d-flex justify-content-start gap-1">
+                                    <button type="button"
+                                            th:each="seat : ${rzad.prawaStrona}"
+                                            th:text="${seat}"
+                                            th:data-seat="${seat}"
+                                            th:data-klasa="${rzad.klasaId}"
+                                            th:disabled="${#lists.contains(zajeteMiejsca, seat)}"
+                                            th:classappend="${#lists.contains(zajeteMiejsca, seat)} ? 'btn btn-danger seat-btn' : (${seat == bilet.nrMiejsca} ? 'btn seat-selected seat-btn' : (${rzad.klasaId == 2} ? 'btn seat-business seat-btn' : 'btn btn-outline-primary seat-btn'))"
+                                            onclick="wybierzMiejsce(this)">
+                                    </button>
+                                </div>
+                            </th:block>
                         </div>
                     </div>
                 </div>

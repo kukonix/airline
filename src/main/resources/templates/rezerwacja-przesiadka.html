@@ -47,6 +47,13 @@
             color: #64748b;
             font-weight: 700;
         }
+        .cabin-grid {
+            display: grid;
+            grid-template-columns: auto 28px auto;
+            gap: 4px;
+            justify-content: center;
+            align-items: center;
+        }
     </style>
 </head>
 <body class="bg-light">
@@ -205,26 +212,32 @@
                             <div class="text-center small text-muted mb-2" th:text="${lot1.samolot.typSamolotu.producent + ' ' + lot1.samolot.typSamolotu.model}"></div>
                             <div class="fuselage">
                                 <div class="text-center text-muted small fw-bold mb-3">▲ KOKPIT ODCINKA 1 ▲</div>
-                                <div th:each="rzad : ${kabina1}" class="d-flex justify-content-center align-items-center gap-1 mb-1">
-                                    <button type="button"
-                                            th:each="seat : ${rzad.lewaStrona}"
-                                            th:text="${seat}"
-                                            th:data-seat="${seat}"
-                                            th:data-klasa="${rzad.klasaId}"
-                                            th:disabled="${#lists.contains(zajeteMiejsca1, seat)}"
-                                            th:classappend="${#lists.contains(zajeteMiejsca1, seat)} ? 'btn btn-danger seat-btn leg1-seat' : (${rzad.klasaId == 2} ? 'btn seat-business seat-btn leg1-seat' : 'btn btn-outline-primary seat-btn leg1-seat')"
-                                            onclick="wybierzMiejsce(1, this)">
-                                    </button>
-                                    <div class="aisle-label" th:text="${rzad.numerRzedu}">1</div>
-                                    <button type="button"
-                                            th:each="seat : ${rzad.prawaStrona}"
-                                            th:text="${seat}"
-                                            th:data-seat="${seat}"
-                                            th:data-klasa="${rzad.klasaId}"
-                                            th:disabled="${#lists.contains(zajeteMiejsca1, seat)}"
-                                            th:classappend="${#lists.contains(zajeteMiejsca1, seat)} ? 'btn btn-danger seat-btn leg1-seat' : (${rzad.klasaId == 2} ? 'btn seat-business seat-btn leg1-seat' : 'btn btn-outline-primary seat-btn leg1-seat')"
-                                            onclick="wybierzMiejsce(1, this)">
-                                    </button>
+                                <div class="cabin-grid">
+                                    <th:block th:each="rzad : ${kabina1}">
+                                        <div class="d-flex justify-content-start gap-1">
+                                            <button type="button"
+                                                    th:each="seat : ${rzad.lewaStrona}"
+                                                    th:text="${seat}"
+                                                    th:data-seat="${seat}"
+                                                    th:data-klasa="${rzad.klasaId}"
+                                                    th:disabled="${#lists.contains(zajeteMiejsca1, seat)}"
+                                                    th:classappend="${#lists.contains(zajeteMiejsca1, seat)} ? 'btn btn-danger seat-btn leg1-seat' : (${rzad.klasaId == 2} ? 'btn seat-business seat-btn leg1-seat' : 'btn btn-outline-primary seat-btn leg1-seat')"
+                                                    onclick="wybierzMiejsce(1, this)">
+                                            </button>
+                                        </div>
+                                        <div class="aisle-label" th:text="${rzad.numerRzedu}">1</div>
+                                        <div class="d-flex justify-content-start gap-1">
+                                            <button type="button"
+                                                    th:each="seat : ${rzad.prawaStrona}"
+                                                    th:text="${seat}"
+                                                    th:data-seat="${seat}"
+                                                    th:data-klasa="${rzad.klasaId}"
+                                                    th:disabled="${#lists.contains(zajeteMiejsca1, seat)}"
+                                                    th:classappend="${#lists.contains(zajeteMiejsca1, seat)} ? 'btn btn-danger seat-btn leg1-seat' : (${rzad.klasaId == 2} ? 'btn seat-business seat-btn leg1-seat' : 'btn btn-outline-primary seat-btn leg1-seat')"
+                                                    onclick="wybierzMiejsce(1, this)">
+                                            </button>
+                                        </div>
+                                    </th:block>
                                 </div>
                             </div>
                         </div>
@@ -234,26 +247,32 @@
                             <div class="text-center small text-muted mb-2" th:text="${lot2.samolot.typSamolotu.producent + ' ' + lot2.samolot.typSamolotu.model}"></div>
                             <div class="fuselage">
                                 <div class="text-center text-muted small fw-bold mb-3">▲ KOKPIT ODCINKA 2 ▲</div>
-                                <div th:each="rzad : ${kabina2}" class="d-flex justify-content-center align-items-center gap-1 mb-1">
-                                    <button type="button"
-                                            th:each="seat : ${rzad.lewaStrona}"
-                                            th:text="${seat}"
-                                            th:data-seat="${seat}"
-                                            th:data-klasa="${rzad.klasaId}"
-                                            th:disabled="${#lists.contains(zajeteMiejsca2, seat)}"
-                                            th:classappend="${#lists.contains(zajeteMiejsca2, seat)} ? 'btn btn-danger seat-btn leg2-seat' : (${rzad.klasaId == 2} ? 'btn seat-business seat-btn leg2-seat' : 'btn btn-outline-primary seat-btn leg2-seat')"
-                                            onclick="wybierzMiejsce(2, this)">
-                                    </button>
-                                    <div class="aisle-label" th:text="${rzad.numerRzedu}">1</div>
-                                    <button type="button"
-                                            th:each="seat : ${rzad.prawaStrona}"
-                                            th:text="${seat}"
-                                            th:data-seat="${seat}"
-                                            th:data-klasa="${rzad.klasaId}"
-                                            th:disabled="${#lists.contains(zajeteMiejsca2, seat)}"
-                                            th:classappend="${#lists.contains(zajeteMiejsca2, seat)} ? 'btn btn-danger seat-btn leg2-seat' : (${rzad.klasaId == 2} ? 'btn seat-business seat-btn leg2-seat' : 'btn btn-outline-primary seat-btn leg2-seat')"
-                                            onclick="wybierzMiejsce(2, this)">
-                                    </button>
+                                <div class="cabin-grid">
+                                    <th:block th:each="rzad : ${kabina2}">
+                                        <div class="d-flex justify-content-start gap-1">
+                                            <button type="button"
+                                                    th:each="seat : ${rzad.lewaStrona}"
+                                                    th:text="${seat}"
+                                                    th:data-seat="${seat}"
+                                                    th:data-klasa="${rzad.klasaId}"
+                                                    th:disabled="${#lists.contains(zajeteMiejsca2, seat)}"
+                                                    th:classappend="${#lists.contains(zajeteMiejsca2, seat)} ? 'btn btn-danger seat-btn leg2-seat' : (${rzad.klasaId == 2} ? 'btn seat-business seat-btn leg2-seat' : 'btn btn-outline-primary seat-btn leg2-seat')"
+                                                    onclick="wybierzMiejsce(2, this)">
+                                            </button>
+                                        </div>
+                                        <div class="aisle-label" th:text="${rzad.numerRzedu}">1</div>
+                                        <div class="d-flex justify-content-start gap-1">
+                                            <button type="button"
+                                                    th:each="seat : ${rzad.prawaStrona}"
+                                                    th:text="${seat}"
+                                                    th:data-seat="${seat}"
+                                                    th:data-klasa="${rzad.klasaId}"
+                                                    th:disabled="${#lists.contains(zajeteMiejsca2, seat)}"
+                                                    th:classappend="${#lists.contains(zajeteMiejsca2, seat)} ? 'btn btn-danger seat-btn leg2-seat' : (${rzad.klasaId == 2} ? 'btn seat-business seat-btn leg2-seat' : 'btn btn-outline-primary seat-btn leg2-seat')"
+                                                    onclick="wybierzMiejsce(2, this)">
+                                            </button>
+                                        </div>
+                                    </th:block>
                                 </div>
                             </div>
                         </div>

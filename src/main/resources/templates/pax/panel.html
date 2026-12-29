@@ -29,7 +29,7 @@
                     <div>E-mail: <strong th:text="${pasazer.email}">jan@example.com</strong></div>
                     <div>Dokument: <strong th:text="${pasazer.numerDokumentu}">EA1234567</strong></div>
                     <div th:if="${pasazer.adres != null}">
-                        Adres: <strong th:text="${pasazer.adres.ulica + ' ' + pasazer.adres.numerDomu + ', ' + pasazer.adres.miasto}">Marszalkowska 10, Warszawa</strong>
+                        Adres: <strong th:text="${pasazer.adres.ulica + ' ' + pasazer.adres.numerDomu + ', ' + (pasazer.adres.poczta != null ? pasazer.adres.poczta.kodPocztowy + ' ' : '') + pasazer.adres.miasto + (pasazer.adres.kraj != null ? ' (' + pasazer.adres.kraj.kodIso + ')' : '')}">Marszalkowska 10, Warszawa</strong>
                     </div>
                 </div>
                 <button class="btn btn-outline-success btn-sm fw-semibold" type="button"
@@ -82,11 +82,23 @@
                     <label class="form-label small">Nr mieszkania</label>
                     <input type="text" name="numerMieszkania" class="form-control form-control-sm" th:value="${pasazer.adres != null ? pasazer.adres.numerMieszkania : ''}" maxlength="10">
                 </div>
+                <div class="col-md-2">
+                    <label class="form-label small">Kod pocztowy</label>
+                    <input type="text" name="kodPocztowy" class="form-control form-control-sm" th:value="${pasazer.adres != null && pasazer.adres.poczta != null ? pasazer.adres.poczta.kodPocztowy : ''}" maxlength="10" placeholder="00-001">
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label small">Kraj</label>
+                    <select name="krajId" class="form-select form-select-sm">
+                        <option th:each="k : ${kraje}" th:value="${k.id}"
+                                th:selected="${pasazer.adres != null && pasazer.adres.idKraju == k.id}"
+                                th:text="${k.nazwa + ' (' + k.kodIso + ')'}"></option>
+                    </select>
+                </div>
                 <div class="col-md-4">
                     <label class="form-label small">Nowe hasło (opcjonalnie, min. 4 znaki)</label>
                     <input type="password" name="noweHaslo" class="form-control form-control-sm" placeholder="Zostaw puste, aby nie zmieniać">
                 </div>
-                <div class="col-md-4 d-flex align-items-end justify-content-end">
+                <div class="col-md-12 d-flex align-items-end justify-content-end">
                     <button type="submit" class="btn btn-success btn-sm px-4 fw-semibold">Zapisz zmiany konta</button>
                 </div>
             </form>

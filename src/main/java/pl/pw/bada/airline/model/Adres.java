@@ -29,6 +29,14 @@ public class Adres {
     @Column(name = "ID_kraju")
     private Integer idKraju;
 
+    @ManyToOne
+    @JoinColumn(name = "ID_poczty", insertable = false, updatable = false)
+    private Poczta poczta;
+
+    @ManyToOne
+    @JoinColumn(name = "ID_kraju", insertable = false, updatable = false)
+    private Kraj kraj;
+
     public Integer getId() { return id; }
     public void setId(Integer id) { this.id = id; }
     public String getUlica() { return ulica; }
@@ -43,4 +51,6 @@ public class Adres {
     public void setIdPoczty(Integer idPoczty) { this.idPoczty = idPoczty; }
     public Integer getIdKraju() { return idKraju; }
     public void setIdKraju(Integer idKraju) { this.idKraju = idKraju; }
+    public Poczta getPoczta() { return poczta; }
+    public Kraj getKraj() { return kraj; }
 }

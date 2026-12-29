@@ -30,6 +30,7 @@ import pl.pw.bada.airline.repository.KonfiguracjaMiejscRepository;
 import pl.pw.bada.airline.repository.LotRepository;
 import pl.pw.bada.airline.repository.LotniskoRepository;
 import pl.pw.bada.airline.repository.PasazerRepository;
+import pl.pw.bada.airline.repository.PocztaRepository;
 import pl.pw.bada.airline.repository.PracownikRepository;
 import pl.pw.bada.airline.repository.PrzegladTechnicznyRepository;
 import pl.pw.bada.airline.repository.SamolotRepository;
@@ -63,6 +64,7 @@ class AirlineFeaturesTests {
     @Autowired private SamolotRepository samolotRepository;
     @Autowired private TypSamolotuRepository typSamolotuRepository;
     @Autowired private KonfiguracjaMiejscRepository konfiguracjaMiejscRepository;
+    @Autowired private PocztaRepository pocztaRepository;
     @Autowired private ZatrudnienieRepository zatrudnienieRepository;
     @Autowired private TrasaRepository trasaRepository;
     @Autowired private LotniskoRepository lotniskoRepository;
@@ -181,7 +183,7 @@ class AirlineFeaturesTests {
         RedirectAttributesModelMap ra = new RedirectAttributesModelMap();
         homeController.edytujProfilPasazera(
                 "Jan", "Kowalski-Nowy", "EA1234567", "1990-04-12", "+48 501 234 567",
-                "Nowa", "7", "2", "Gdańsk", null, janAuth, ra);
+                "Nowa", "7", "2", "Gdańsk", null, 1, null, janAuth, ra);
         assertTrue(ra.getFlashAttributes().containsKey("success"));
         Pasazer updated = pasazerRepository.findByEmail("jan.kowalski@example.com").orElseThrow();
         assertEquals("Kowalski-Nowy", updated.getNazwisko());
@@ -261,7 +263,7 @@ class AirlineFeaturesTests {
         RedirectAttributesModelMap okRa = new RedirectAttributesModelMap();
         adminController.dodajPracownika(
                 "Adam", "Malysz", "92061000017", "", "ATPL-PL-9001",
-                1, "Warszawa", "Lotnicza", "5", okRa);
+                1, "Warszawa", "Lotnicza", "5", null, 1, okRa);
         assertTrue(okRa.getFlashAttributes().containsKey("success"));
         Pracownik saved = pracownikRepository.findByPesel("92061000017").orElseThrow();
         assertEquals(LocalDate.of(1992, 6, 10), saved.getDataUrodzenia());
@@ -270,7 +272,7 @@ class AirlineFeaturesTests {
         RedirectAttributesModelMap mismatchRa = new RedirectAttributesModelMap();
         adminController.dodajPracownika(
                 "Jan", "Testowy", "01231500017", "1999-01-01", "CPL-PL-9002",
-                2, "Warszawa", "Lotnicza", "6", mismatchRa);
+                2, "Warszawa", "Lotnicza", "6", null, 1, mismatchRa);
         assertTrue(mismatchRa.getFlashAttributes().containsKey("error"));
         assertTrue(pracownikRepository.findByPesel("01231500017").isEmpty());
 
@@ -278,7 +280,7 @@ class AirlineFeaturesTests {
         RedirectAttributesModelMap dupRa = new RedirectAttributesModelMap();
         adminController.dodajPracownika(
                 "Kopia", "Testowa", "92061000017", "1992-06-10", "ATPL-PL-9003",
-                1, "Warszawa", "Lotnicza", "7", dupRa);
+                1, "Warszawa", "Lotnicza", "7", null, 1, dupRa);
         assertTrue(dupRa.getFlashAttributes().containsKey("error"));
     }
 
@@ -287,13 +289,13 @@ class AirlineFeaturesTests {
         RedirectAttributesModelMap ra1 = new RedirectAttributesModelMap();
         adminController.dodajPracownika(
                 "Hans", "Mueller", "", "1991-05-20", "ATPL-DE-4001",
-                1, "Frankfurt", "Flughafenstrasse", "12", ra1);
+                1, "Frankfurt", "Flughafenstrasse", "12", null, 3, ra1);
         assertTrue(ra1.getFlashAttributes().containsKey("success"));
 
         RedirectAttributesModelMap ra2 = new RedirectAttributesModelMap();
         adminController.dodajPracownika(
                 "Emily", "Clark", null, "1998-09-14", "CC-GB-5002",
-                3, "Londyn", "Heathrow Way", "8", ra2);
+                3, "Londyn", "Heathrow Way", "8", null, 2, ra2);
         assertTrue(ra2.getFlashAttributes().containsKey("success"));
 
         Pracownik hans = pracownikRepository.findByNrLicencjiLotniczejIgnoreCase("ATPL-DE-4001").orElseThrow();
@@ -317,56 +319,56 @@ class AirlineFeaturesTests {
     void flightLicenseAndAgeConstraintsEnforced() {
         // Kapitan without license -> rejected
         RedirectAttributesModelMap raNoLic = new RedirectAttributesModelMap();
-        adminController.dodajPracownika("Piotr", "Bezlicencji", null, "1985-01-10", "", 1, "Warszawa", "Lotnicza", "1", raNoLic);
+        adminController.dodajPracownika("Piotr", "Bezlicencji", null, "1985-01-10", "", 1, "Warszawa", "Lotnicza", "1", null, 1, raNoLic);
         assertTrue(raNoLic.getFlashAttributes().containsKey("error"));
 
         // Kapitan with CPL instead of ATPL -> rejected
         RedirectAttributesModelMap raWrongPrefix = new RedirectAttributesModelMap();
-        adminController.dodajPracownika("Piotr", "Zlytyp", null, "1985-01-10", "CPL-PL-9999", 1, "Warszawa", "Lotnicza", "1", raWrongPrefix);
+        adminController.dodajPracownika("Piotr", "Zlytyp", null, "1985-01-10", "CPL-PL-9999", 1, "Warszawa", "Lotnicza", "1", null, 1, raWrongPrefix);
         assertTrue(raWrongPrefix.getFlashAttributes().containsKey("error"));
 
         // Kapitan age 20 (< 21) -> rejected
         String dob20 = LocalDate.now().minusYears(20).toString();
         RedirectAttributesModelMap raTooYoung = new RedirectAttributesModelMap();
-        adminController.dodajPracownika("Mlody", "Kapitan", null, dob20, "ATPL-PL-9101", 1, "Warszawa", "Lotnicza", "1", raTooYoung);
+        adminController.dodajPracownika("Mlody", "Kapitan", null, dob20, "ATPL-PL-9101", 1, "Warszawa", "Lotnicza", "1", null, 1, raTooYoung);
         assertTrue(raTooYoung.getFlashAttributes().containsKey("error"));
 
         // Kapitan age 66 (> 65) -> rejected
         String dob66 = LocalDate.now().minusYears(66).toString();
         RedirectAttributesModelMap raTooOld = new RedirectAttributesModelMap();
-        adminController.dodajPracownika("Stary", "Kapitan", null, dob66, "ATPL-PL-9102", 1, "Warszawa", "Lotnicza", "1", raTooOld);
+        adminController.dodajPracownika("Stary", "Kapitan", null, dob66, "ATPL-PL-9102", 1, "Warszawa", "Lotnicza", "1", null, 1, raTooOld);
         assertTrue(raTooOld.getFlashAttributes().containsKey("error"));
 
         // First Officer with MPL -> accepted
         RedirectAttributesModelMap raFo = new RedirectAttributesModelMap();
-        adminController.dodajPracownika("Lukas", "Weber", null, "1996-04-12", "MPL-DE-1234", 2, "Berlin", "Hauptstrasse", "3", raFo);
+        adminController.dodajPracownika("Lukas", "Weber", null, "1996-04-12", "MPL-DE-1234", 2, "Berlin", "Hauptstrasse", "3", null, 3, raFo);
         assertTrue(raFo.getFlashAttributes().containsKey("success"));
 
         // Steward with ATPL -> rejected; Steward with CC -> accepted
         RedirectAttributesModelMap raStewardBad = new RedirectAttributesModelMap();
-        adminController.dodajPracownika("Anna", "Steward", null, "1997-02-15", "ATPL-PL-8888", 3, "Warszawa", "Prosta", "4", raStewardBad);
+        adminController.dodajPracownika("Anna", "Steward", null, "1997-02-15", "ATPL-PL-8888", 3, "Warszawa", "Prosta", "4", null, 1, raStewardBad);
         assertTrue(raStewardBad.getFlashAttributes().containsKey("error"));
 
         RedirectAttributesModelMap raStewardOk = new RedirectAttributesModelMap();
-        adminController.dodajPracownika("Claire", "Dubois", null, "1997-02-15", "CC-FR-4321", 3, "Paryz", "Rue de Rivoli", "9", raStewardOk);
+        adminController.dodajPracownika("Claire", "Dubois", null, "1997-02-15", "CC-FR-4321", 3, "Paryz", "Rue de Rivoli", "9", null, 4, raStewardOk);
         assertTrue(raStewardOk.getFlashAttributes().containsKey("success"));
 
         // Inzynier without license -> accepted; with AML -> accepted; with INVALID -> rejected
         RedirectAttributesModelMap raEngNoLic = new RedirectAttributesModelMap();
-        adminController.dodajPracownika("Karol", "Mechanik", null, "1988-08-08", "", 4, "Warszawa", "Hangarowa", "2", raEngNoLic);
+        adminController.dodajPracownika("Karol", "Mechanik", null, "1988-08-08", "", 4, "Warszawa", "Hangarowa", "2", null, 1, raEngNoLic);
         assertTrue(raEngNoLic.getFlashAttributes().containsKey("success"));
 
         RedirectAttributesModelMap raEngAml = new RedirectAttributesModelMap();
-        adminController.dodajPracownika("Janusz", "Awionik", null, "1989-08-08", "AML-PL-7777", 4, "Warszawa", "Hangarowa", "3", raEngAml);
+        adminController.dodajPracownika("Janusz", "Awionik", null, "1989-08-08", "AML-PL-7777", 4, "Warszawa", "Hangarowa", "3", null, 1, raEngAml);
         assertTrue(raEngAml.getFlashAttributes().containsKey("success"));
 
         RedirectAttributesModelMap raEngBad = new RedirectAttributesModelMap();
-        adminController.dodajPracownika("Zly", "Mechanik", null, "1989-08-08", "INVALID", 4, "Warszawa", "Hangarowa", "4", raEngBad);
+        adminController.dodajPracownika("Zly", "Mechanik", null, "1989-08-08", "INVALID", 4, "Warszawa", "Hangarowa", "4", null, 1, raEngBad);
         assertTrue(raEngBad.getFlashAttributes().containsKey("error"));
 
         // Duplicate license rejected
         RedirectAttributesModelMap raDupLic = new RedirectAttributesModelMap();
-        adminController.dodajPracownika("Klon", "Awionik", null, "1990-01-01", "AML-PL-7777", 4, "Warszawa", "Hangarowa", "5", raDupLic);
+        adminController.dodajPracownika("Klon", "Awionik", null, "1990-01-01", "AML-PL-7777", 4, "Warszawa", "Hangarowa", "5", null, 1, raDupLic);
         assertTrue(raDupLic.getFlashAttributes().containsKey("error"));
     }
 
@@ -375,7 +377,7 @@ class AirlineFeaturesTests {
         RedirectAttributesModelMap okRa = new RedirectAttributesModelMap();
         adminController.dodajPracownika(
                 "Ewa", "Europejska", null, "20/05/1991", "CC-PL-6123",
-                3, "Krakow", "Florianska", "10", okRa);
+                3, "Krakow", "Florianska", "10", null, 1, okRa);
         assertTrue(okRa.getFlashAttributes().containsKey("success"));
         Pracownik saved = pracownikRepository.findByNrLicencjiLotniczejIgnoreCase("CC-PL-6123").orElseThrow();
         assertEquals(LocalDate.of(1991, 5, 20), saved.getDataUrodzenia());
@@ -383,7 +385,7 @@ class AirlineFeaturesTests {
         RedirectAttributesModelMap badRa = new RedirectAttributesModelMap();
         adminController.dodajPracownika(
                 "Bledna", "Data", null, "31/02/1991", "CC-PL-6124",
-                3, "Krakow", "Florianska", "11", badRa);
+                3, "Krakow", "Florianska", "11", null, 1, badRa);
         assertTrue(badRa.getFlashAttributes().containsKey("error"));
         assertTrue(pracownikRepository.findByNrLicencjiLotniczejIgnoreCase("CC-PL-6124").isEmpty());
     }
@@ -859,7 +861,7 @@ class AirlineFeaturesTests {
         RedirectAttributesModelMap ra = new RedirectAttributesModelMap();
         homeController.edytujProfilPasazera(
                 "Jan", "Kowalski", "EA1234567", "1990-04-12", "+48501234567",
-                "Marszalkowska", "10", "4", "Warszawa", "nowehaslo99", janAuth, ra);
+                "Marszalkowska", "10", "4", "Warszawa", null, 1, "nowehaslo99", janAuth, ra);
         assertTrue(ra.getFlashAttributes().containsKey("success"));
 
         UserDetails details = userDetailsService.loadUserByUsername("jan.kowalski@example.com");
@@ -886,5 +888,98 @@ class AirlineFeaturesTests {
         RedirectAttributesModelMap badSeatRa = new RedirectAttributesModelMap();
         adminController.edytujBiletPrzezAdmina(3, 2, 1, "01A", new BigDecimal("500.00"), badSeatRa);
         assertTrue(badSeatRa.getFlashAttributes().containsKey("error"));
+    }
+
+    @Test
+    void ruleR5BlocksStartWithoutCompleteCrewAndAllowsFullCrew() {
+        // Seeded lot 3 (LO285) has no crew -> Admin cannot start (T)
+        RedirectAttributesModelMap adminRa = new RedirectAttributesModelMap();
+        adminController.edytujLot(3, 1, "T", "G09", null, adminRa);
+        assertTrue(adminRa.getFlashAttributes().containsKey("error"));
+        assertTrue(adminRa.getFlashAttributes().get("error").toString().contains("R5"));
+        assertEquals("S", lotRepository.findById(3).orElseThrow().getStatusLotu());
+
+        // Crew cannot start lot 2 if steward is missing
+        Lot lo381 = lotRepository.findById(2).orElseThrow();
+        lo381.getZaloga().removeIf(p -> p.getId().equals(3));
+        lotRepository.save(lo381);
+        UsernamePasswordAuthenticationToken crewAuth = new UsernamePasswordAuthenticationToken(
+                "80051212345", "N/A", List.of(new SimpleGrantedAuthority("ROLE_CREW")));
+        RedirectAttributesModelMap crewBlockRa = new RedirectAttributesModelMap();
+        crewController.aktualizujStatusLotu(2, "T", "G04", crewAuth, crewBlockRa);
+        assertTrue(crewBlockRa.getFlashAttributes().containsKey("error"));
+        assertTrue(crewBlockRa.getFlashAttributes().get("error").toString().contains("R5"));
+
+        // Restore full crew -> start (T) succeeds and sets rzeczywistyOdlot
+        lo381.getZaloga().add(pracownikRepository.findById(3).orElseThrow());
+        lotRepository.save(lo381);
+        RedirectAttributesModelMap crewOkRa = new RedirectAttributesModelMap();
+        crewController.aktualizujStatusLotu(2, "T", "G04", crewAuth, crewOkRa);
+        assertTrue(crewOkRa.getFlashAttributes().containsKey("success"));
+        Lot started = lotRepository.findById(2).orElseThrow();
+        assertEquals("T", started.getStatusLotu());
+        assertNotNull(started.getRzeczywistyOdlot());
+    }
+
+    @Test
+    void transactionT10UpdatesFlightTimesAndHoursWithoutDoubleCounting() {
+        Lot lo381 = lotRepository.findById(2).orElseThrow();
+        double hoursBefore = lo381.getSamolot().getWylataneGodziny();
+
+        UsernamePasswordAuthenticationToken crewAuth = new UsernamePasswordAuthenticationToken(
+                "80051212345", "N/A", List.of(new SimpleGrantedAuthority("ROLE_CREW")));
+        RedirectAttributesModelMap landRa = new RedirectAttributesModelMap();
+        crewController.aktualizujStatusLotu(2, "L", "G04", crewAuth, landRa);
+        assertTrue(landRa.getFlashAttributes().containsKey("success"));
+
+        Lot landed = lotRepository.findById(2).orElseThrow();
+        assertEquals("L", landed.getStatusLotu());
+        assertNotNull(landed.getRzeczywistyOdlot());
+        assertNotNull(landed.getRzeczywistyPrzylot());
+        assertTrue(landed.getRzeczywistyPrzylot().isAfter(landed.getRzeczywistyOdlot()));
+        double hoursAfterFirstLand = samolotRepository.findById(landed.getSamolot().getId()).orElseThrow().getWylataneGodziny();
+        assertTrue(hoursAfterFirstLand > hoursBefore);
+
+        // Re-saving as L must not double-count hours
+        RedirectAttributesModelMap repeatRa = new RedirectAttributesModelMap();
+        adminController.edytujLot(2, landed.getSamolot().getId(), "L", "G04", null, repeatRa);
+        assertTrue(repeatRa.getFlashAttributes().containsKey("success"));
+        double hoursAfterRepeat = samolotRepository.findById(landed.getSamolot().getId()).orElseThrow().getWylataneGodziny();
+        assertEquals(hoursAfterFirstLand, hoursAfterRepeat, 0.001);
+    }
+
+    @Test
+    void krajeAndPocztyAreSavedAndReusedAcrossForms() {
+        RedirectAttributesModelMap airportRa = new RedirectAttributesModelMap();
+        adminController.dodajLotnisko("MUC", "EDDM", "Munich Airport", "Monachium", "UTC+1", "N", 3, airportRa);
+        assertTrue(airportRa.getFlashAttributes().containsKey("success"));
+        Lotnisko muc = lotniskoRepository.findAll().stream()
+                .filter(l -> "MUC".equals(l.getKodIata())).findFirst().orElseThrow();
+        assertEquals(3, muc.getIdKraju());
+
+        long pocztyBefore = pocztaRepository.count();
+        RedirectAttributesModelMap staffRa = new RedirectAttributesModelMap();
+        adminController.dodajPracownika(
+                "Stefan", "Nowak", null, "1990-03-10", "CC-DE-9988",
+                3, "Gdansk", "Dluga", "1", "80-001", 3, staffRa);
+        assertTrue(staffRa.getFlashAttributes().containsKey("success"));
+        assertEquals(pocztyBefore + 1, pocztaRepository.count());
+
+        Pracownik stefan = pracownikRepository.findByNrLicencjiLotniczejIgnoreCase("CC-DE-9988").orElseThrow();
+        assertEquals(3, stefan.getAdres().getIdKraju());
+        Integer createdPocztaId = stefan.getAdres().getIdPoczty();
+
+        // Passenger edit using the same postal code (case-insensitive) reuses the same Poczta row
+        UsernamePasswordAuthenticationToken janAuth = new UsernamePasswordAuthenticationToken(
+                "jan.kowalski@example.com", "N/A", List.of(new SimpleGrantedAuthority("ROLE_PAX")));
+        RedirectAttributesModelMap paxRa = new RedirectAttributesModelMap();
+        homeController.edytujProfilPasazera(
+                "Jan", "Kowalski", "EA1234567", "1990-04-12", "+48501234567",
+                "Dluga", "2", null, "Gdansk", "80-001", 3, null, janAuth, paxRa);
+        assertTrue(paxRa.getFlashAttributes().containsKey("success"));
+        assertEquals(pocztyBefore + 1, pocztaRepository.count());
+        Pasazer jan = pasazerRepository.findByEmail("jan.kowalski@example.com").orElseThrow();
+        assertEquals(createdPocztaId, jan.getAdres().getIdPoczty());
+        assertEquals(3, jan.getAdres().getIdKraju());
     }
 }

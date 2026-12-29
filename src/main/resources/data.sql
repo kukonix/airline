@@ -1,6 +1,11 @@
 INSERT INTO Kraje VALUES (1, 'Polska', 'PL');
 INSERT INTO Kraje VALUES (2, 'Wielka Brytania', 'GB');
 INSERT INTO Kraje VALUES (3, 'Niemcy', 'DE');
+INSERT INTO Kraje VALUES (4, 'Francja', 'FR');
+INSERT INTO Kraje VALUES (5, 'Hiszpania', 'ES');
+INSERT INTO Kraje VALUES (6, 'Wlochy', 'IT');
+INSERT INTO Kraje VALUES (7, 'Stany Zjednoczone', 'US');
+INSERT INTO Kraje VALUES (8, 'Czechy', 'CZ');
 
 INSERT INTO Poczty VALUES (1, '00-001', 'Warszawa');
 INSERT INTO Poczty VALUES (2, '31-001', 'Krakow');

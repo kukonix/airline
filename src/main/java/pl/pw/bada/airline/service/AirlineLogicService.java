@@ -4,6 +4,8 @@ import org.springframework.stereotype.Service;
 import pl.pw.bada.airline.controller.AdminController;
 import pl.pw.bada.airline.model.*;
 import pl.pw.bada.airline.repository.KonfiguracjaMiejscRepository;
+import pl.pw.bada.airline.repository.KrajRepository;
+import pl.pw.bada.airline.repository.PocztaRepository;
 
 import java.math.BigDecimal;
 import java.time.Duration;
@@ -90,9 +92,15 @@ public class AirlineLogicService {
                                         double cenaOd) {}
 
     private final KonfiguracjaMiejscRepository konfiguracjaMiejscRepository;
+    private final PocztaRepository pocztaRepository;
+    private final KrajRepository krajRepository;
 
-    public AirlineLogicService(KonfiguracjaMiejscRepository konfiguracjaMiejscRepository) {
+    public AirlineLogicService(KonfiguracjaMiejscRepository konfiguracjaMiejscRepository,
+                               PocztaRepository pocztaRepository,
+                               KrajRepository krajRepository) {
         this.konfiguracjaMiejscRepository = konfiguracjaMiejscRepository;
+        this.pocztaRepository = pocztaRepository;
+        this.krajRepository = krajRepository;
     }
 
     public List<RzadMiejsc> zbudujMapeKabiny(TypSamolotu typ) {
@@ -341,6 +349,68 @@ public class AirlineLogicService {
         }
 
         return wybrani;
+    }
+
+    public String walidujZalogeDoStartu(List<Pracownik> zaloga) {
+        if (zaloga == null || zaloga.isEmpty()) {
+            return "BLOKADA R5: Lot nie może wystartować (status T) bez kompletnej załogi (wymagany Kapitan, Pierwszy Oficer oraz min. 1 Steward).";
+        }
+        boolean maKapitana = zaloga.stream().anyMatch(p -> p.getAktualneStanowisko().toLowerCase().contains("kapitan"));
+        boolean maOficera = zaloga.stream().anyMatch(p -> p.getAktualneStanowisko().toLowerCase().contains("oficer"));
+        boolean maStewarda = zaloga.stream().anyMatch(p -> {
+            String r = p.getAktualneStanowisko().toLowerCase();
+            return r.contains("steward") || r.contains("szef pokladu") || r.contains("szef pokładu");
+        });
+        if (!maKapitana || !maOficera || !maStewarda) {
+            return "BLOKADA R5: Lot nie może wystartować (status T) bez kompletnej załogi (wymagany Kapitan, Pierwszy Oficer oraz min. 1 Steward).";
+        }
+        return null;
+    }
+
+    public double zastosujZmianeStatusuLotu(Lot lot, String poprzedniStatus, String nowyStatus) {
+        lot.setStatusLotu(nowyStatus);
+        if ("T".equals(nowyStatus) && lot.getRzeczywistyOdlot() == null) {
+            lot.setRzeczywistyOdlot(LocalDateTime.now());
+            return 0.0;
+        }
+        if ("L".equals(nowyStatus) && !"L".equalsIgnoreCase(poprzedniStatus)) {
+            if (lot.getRzeczywistyOdlot() == null) {
+                lot.setRzeczywistyOdlot(lot.getPlanowanyOdlot());
+                lot.setRzeczywistyPrzylot(lot.getPlanowanyPrzylot());
+            } else if (lot.getRzeczywistyPrzylot() == null) {
+                LocalDateTime now = LocalDateTime.now();
+                lot.setRzeczywistyPrzylot(now.isAfter(lot.getRzeczywistyOdlot()) ? now : lot.getRzeczywistyOdlot().plusSeconds(1));
+            }
+            LocalDateTime utcStart = toUtc(lot.getRzeczywistyOdlot(), lot.getTrasa().getLotniskoOdlotu().getStrefaCzasowa());
+            LocalDateTime utcKoniec = toUtc(lot.getRzeczywistyPrzylot(), lot.getTrasa().getLotniskoPrzylotu().getStrefaCzasowa());
+            long minuty = Duration.between(utcStart, utcKoniec).toMinutes();
+            if (minuty < 15 || minuty > 24 * 60) {
+                minuty = lot.getTrasa().getStandardowyCzasLotu();
+            }
+            double dodaneGodziny = Math.round((minuty / 60.0) * 10.0) / 10.0;
+            double aktualny = lot.getSamolot().getWylataneGodziny() != null ? lot.getSamolot().getWylataneGodziny() : 0.0;
+            lot.getSamolot().setWylataneGodziny(Math.round((aktualny + dodaneGodziny) * 10.0) / 10.0);
+            return dodaneGodziny;
+        }
+        return 0.0;
+    }
+
+    public Integer rozwiazLubUtworzPoczte(String kodPocztowy, String miasto, Integer domyslneIdPoczty) {
+        if (kodPocztowy == null || kodPocztowy.isBlank()) {
+            return domyslneIdPoczty != null ? domyslneIdPoczty : 1;
+        }
+        String clean = kodPocztowy.trim().toUpperCase();
+        String kod = clean.length() > 10 ? clean.substring(0, 10) : clean;
+        return pocztaRepository.findByKodPocztowyIgnoreCase(kod)
+                .map(Poczta::getId)
+                .orElseGet(() -> pocztaRepository.save(new Poczta(kod, miasto != null && !miasto.isBlank() ? miasto.trim() : kod)).getId());
+    }
+
+    public Integer rozwiazKrajId(Integer krajId, Integer domyslneIdKraju) {
+        if (krajId != null && krajRepository.existsById(krajId)) {
+            return krajId;
+        }
+        return domyslneIdKraju != null ? domyslneIdKraju : 1;
     }
 
     public boolean czyPoprawnaPrzesiadka(Lot lot1, Lot lot2) {

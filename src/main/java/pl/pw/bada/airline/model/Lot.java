@@ -22,6 +22,12 @@ public class Lot {
     @Column(name = "Planowany_przylot")
     private LocalDateTime planowanyPrzylot;
 
+    @Column(name = "Rzeczywisty_odlot")
+    private LocalDateTime rzeczywistyOdlot;
+
+    @Column(name = "Rzeczywisty_przylot")
+    private LocalDateTime rzeczywistyPrzylot;
+
     @Column(name = "Status_lotu")
     private String statusLotu;
 
@@ -53,6 +59,10 @@ public class Lot {
     public void setPlanowanyOdlot(LocalDateTime planowanyOdlot) { this.planowanyOdlot = planowanyOdlot; }
     public LocalDateTime getPlanowanyPrzylot() { return planowanyPrzylot; }
     public void setPlanowanyPrzylot(LocalDateTime planowanyPrzylot) { this.planowanyPrzylot = planowanyPrzylot; }
+    public LocalDateTime getRzeczywistyOdlot() { return rzeczywistyOdlot; }
+    public void setRzeczywistyOdlot(LocalDateTime rzeczywistyOdlot) { this.rzeczywistyOdlot = rzeczywistyOdlot; }
+    public LocalDateTime getRzeczywistyPrzylot() { return rzeczywistyPrzylot; }
+    public void setRzeczywistyPrzylot(LocalDateTime rzeczywistyPrzylot) { this.rzeczywistyPrzylot = rzeczywistyPrzylot; }
     public String getStatusLotu() { return statusLotu; }
     public void setStatusLotu(String statusLotu) { this.statusLotu = statusLotu; }
     public String getBramka() { return bramka; }

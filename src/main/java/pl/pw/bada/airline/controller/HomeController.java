@@ -30,6 +30,7 @@ public class HomeController {
     private final KlasaPodrozyRepository klasaPodrozyRepository;
     private final BiletRepository biletRepository;
     private final PasazerRepository pasazerRepository;
+    private final KrajRepository krajRepository;
     private final PasswordEncoder passwordEncoder;
     private final AirlineLogicService airlineLogicService;
 
@@ -38,6 +39,7 @@ public class HomeController {
                           KlasaPodrozyRepository klasaPodrozyRepository,
                           BiletRepository biletRepository,
                           PasazerRepository pasazerRepository,
+                          KrajRepository krajRepository,
                           PasswordEncoder passwordEncoder,
                           AirlineLogicService airlineLogicService) {
         this.lotRepository = lotRepository;
@@ -45,6 +47,7 @@ public class HomeController {
         this.klasaPodrozyRepository = klasaPodrozyRepository;
         this.biletRepository = biletRepository;
         this.pasazerRepository = pasazerRepository;
+        this.krajRepository = krajRepository;
         this.passwordEncoder = passwordEncoder;
         this.airlineLogicService = airlineLogicService;
     }
@@ -112,6 +115,7 @@ public class HomeController {
         String email = auth.getName();
         model.addAttribute("pasazer", pasazerRepository.findByEmail(email).orElse(null));
         model.addAttribute("mojeBilety", biletRepository.findByPasazerEmail(email));
+        model.addAttribute("kraje", krajRepository.findAll());
         dodajDaneWyszukiwarki(odlotId, przylotId, data, przesiadki, model);
         return "pax/panel";
     }
@@ -126,6 +130,8 @@ public class HomeController {
                                        @RequestParam String numerDomu,
                                        @RequestParam(required = false) String numerMieszkania,
                                        @RequestParam String miasto,
+                                       @RequestParam(required = false) String kodPocztowy,
+                                       @RequestParam(required = false) Integer krajId,
                                        @RequestParam(required = false) String noweHaslo,
                                        Authentication auth,
                                        RedirectAttributes ra) {
@@ -172,6 +178,8 @@ public class HomeController {
             adres.setNumerDomu(numerDomu.trim());
             adres.setNumerMieszkania(numerMieszkania != null && !numerMieszkania.isBlank() ? numerMieszkania.trim() : null);
             adres.setMiasto(miasto.trim());
+            adres.setIdPoczty(airlineLogicService.rozwiazLubUtworzPoczte(kodPocztowy, miasto, adres.getIdPoczty()));
+            adres.setIdKraju(airlineLogicService.rozwiazKrajId(krajId, adres.getIdKraju()));
 
             pasazerRepository.save(pasazer);
             ra.addFlashAttribute("success", "Twoje dane osobowe i adresowe zostały zaktualizowane.");
@@ -277,7 +285,10 @@ public class HomeController {
     }
 
     @GetMapping("/register")
-    public String register() { return "register"; }
+    public String register(Model model) {
+        model.addAttribute("kraje", krajRepository.findAll());
+        return "register";
+    }
 
     @PostMapping("/register")
     public String processRegistration(@RequestParam String imie,
@@ -290,15 +301,19 @@ public class HomeController {
                                       @RequestParam String ulica,
                                       @RequestParam String numerDomu,
                                       @RequestParam String miasto,
+                                      @RequestParam(required = false) String kodPocztowy,
+                                      @RequestParam(defaultValue = "1") Integer krajId,
                                       Model model) {
         LocalDate birthDate = LocalDate.parse(dataUrodzenia);
         if (birthDate.isAfter(LocalDate.now())) {
             model.addAttribute("error", "Data urodzenia nie może być z przyszłości.");
+            model.addAttribute("kraje", krajRepository.findAll());
             return "register";
         }
 
         if (pasazerRepository.findByEmail(email).isPresent()) {
             model.addAttribute("error", "Konto z podanym adresem e-mail już istnieje.");
+            model.addAttribute("kraje", krajRepository.findAll());
             return "register";
         }
 
@@ -307,8 +322,8 @@ public class HomeController {
             adres.setUlica(ulica);
             adres.setNumerDomu(numerDomu);
             adres.setMiasto(miasto);
-            adres.setIdPoczty(1);
-            adres.setIdKraju(1);
+            adres.setIdPoczty(airlineLogicService.rozwiazLubUtworzPoczte(kodPocztowy, miasto, 1));
+            adres.setIdKraju(airlineLogicService.rozwiazKrajId(krajId, 1));
 
             String cleanPhone = (nrTelefonu != null && !nrTelefonu.isBlank())
                     ? nrTelefonu.replaceAll("\\s+", "").substring(0, Math.min(nrTelefonu.replaceAll("\\s+", "").length(), 15))
@@ -328,6 +343,7 @@ public class HomeController {
             return "redirect:/login?registered=true";
         } catch (Exception e) {
             model.addAttribute("error", "Nie udało się utworzyć konta (sprawdź unikalność numeru dokumentu).");
+            model.addAttribute("kraje", krajRepository.findAll());
             return "register";
         }
     }

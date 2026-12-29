@@ -10,8 +10,11 @@ import pl.pw.bada.airline.model.Lot;
 import pl.pw.bada.airline.model.Pracownik;
 import pl.pw.bada.airline.model.Zatrudnienie;
 import pl.pw.bada.airline.repository.BiletRepository;
+import pl.pw.bada.airline.repository.KrajRepository;
 import pl.pw.bada.airline.repository.LotRepository;
 import pl.pw.bada.airline.repository.PracownikRepository;
+import pl.pw.bada.airline.repository.SamolotRepository;
+import pl.pw.bada.airline.service.AirlineLogicService;
 
 import java.util.HashMap;
 import java.util.List;
@@ -27,13 +30,22 @@ public class CrewController {
     private final PracownikRepository pracownikRepository;
     private final LotRepository lotRepository;
     private final BiletRepository biletRepository;
+    private final SamolotRepository samolotRepository;
+    private final KrajRepository krajRepository;
+    private final AirlineLogicService airlineLogicService;
 
     public CrewController(PracownikRepository pracownikRepository,
                           LotRepository lotRepository,
-                          BiletRepository biletRepository) {
+                          BiletRepository biletRepository,
+                          SamolotRepository samolotRepository,
+                          KrajRepository krajRepository,
+                          AirlineLogicService airlineLogicService) {
         this.pracownikRepository = pracownikRepository;
         this.lotRepository = lotRepository;
         this.biletRepository = biletRepository;
+        this.samolotRepository = samolotRepository;
+        this.krajRepository = krajRepository;
+        this.airlineLogicService = airlineLogicService;
     }
 
     private Pracownik znajdzZalogowanegoPracownika(Authentication auth) {
@@ -76,6 +88,7 @@ public class CrewController {
         model.addAttribute("zrealizowaneLoty", zrealizowaneLoty);
         model.addAttribute("lacznyCzasMin", lacznyCzasMin);
         model.addAttribute("aktywneZatrudnienie", aktywneZatrudnienie);
+        model.addAttribute("kraje", krajRepository.findAll());
         return "crew/panel";
     }
 
@@ -101,11 +114,27 @@ public class CrewController {
             return "redirect:/crew/panel";
         }
 
-        lot.setStatusLotu(statusUpper);
+        if ("T".equals(statusUpper)) {
+            String bladR5 = airlineLogicService.walidujZalogeDoStartu(lot.getZaloga());
+            if (bladR5 != null) {
+                ra.addFlashAttribute("error", bladR5);
+                return "redirect:/crew/panel";
+            }
+        }
+
+        String poprzedniStatus = lot.getStatusLotu();
+        double dodanyNalot = airlineLogicService.zastosujZmianeStatusuLotu(lot, poprzedniStatus, statusUpper);
+        if (dodanyNalot > 0) {
+            samolotRepository.save(lot.getSamolot());
+        }
         lot.setBramka(bramka != null && !bramka.isBlank() ? bramka.trim().toUpperCase() : null);
         lotRepository.save(lot);
 
-        ra.addFlashAttribute("success", "Zaktualizowano status lotu " + lot.getNumerLotu() + " na: " + statusUpper + ".");
+        String msg = "Zaktualizowano status lotu " + lot.getNumerLotu() + " na: " + statusUpper;
+        if (dodanyNalot > 0) {
+            msg += " (+" + dodanyNalot + " h nalotu dla " + lot.getSamolot().getNumerRejestracyjny() + ")";
+        }
+        ra.addFlashAttribute("success", msg + ".");
         return "redirect:/crew/panel";
     }
 
@@ -114,6 +143,8 @@ public class CrewController {
                                    @RequestParam String ulica,
                                    @RequestParam String numerDomu,
                                    @RequestParam(required = false) String numerMieszkania,
+                                   @RequestParam(required = false) String kodPocztowy,
+                                   @RequestParam(required = false) Integer krajId,
                                    Authentication auth,
                                    RedirectAttributes ra) {
         Pracownik pracownik = znajdzZalogowanegoPracownika(auth);
@@ -129,6 +160,8 @@ public class CrewController {
         adres.setUlica(ulica.trim());
         adres.setNumerDomu(numerDomu.trim());
         adres.setNumerMieszkania(numerMieszkania != null && !numerMieszkania.isBlank() ? numerMieszkania.trim() : null);
+        adres.setIdPoczty(airlineLogicService.rozwiazLubUtworzPoczte(kodPocztowy, miasto, adres.getIdPoczty()));
+        adres.setIdKraju(airlineLogicService.rozwiazKrajId(krajId, adres.getIdKraju()));
         pracownikRepository.save(pracownik);
 
         ra.addFlashAttribute("success", "Zaktualizowano Twoje dane adresowe.");

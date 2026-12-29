@@ -32,6 +32,10 @@ public class Lotnisko {
     @Column(name = "ID_kraju")
     private Integer idKraju;
 
+    @ManyToOne
+    @JoinColumn(name = "ID_kraju", insertable = false, updatable = false)
+    private Kraj kraj;
+
     public Integer getId() { return id; }
     public void setId(Integer id) { this.id = id; }
     public String getKodIata() { return kodIata; }
@@ -48,4 +52,5 @@ public class Lotnisko {
     public void setCzyBaza(String czyBaza) { this.czyBaza = czyBaza; }
     public Integer getIdKraju() { return idKraju; }
     public void setIdKraju(Integer idKraju) { this.idKraju = idKraju; }
+    public Kraj getKraj() { return kraj; }
 }

@@ -46,6 +46,7 @@ public class AdminController {
     private final ZatrudnienieRepository zatrudnienieRepository;
     private final KonfiguracjaMiejscRepository konfiguracjaMiejscRepository;
     private final StanowiskoRepository stanowiskoRepository;
+    private final KrajRepository krajRepository;
     private final AirlineLogicService airlineLogicService;
     private final CrewValidationService crewValidationService;
     private final TransactionTemplate transactionTemplate;
@@ -64,6 +65,7 @@ public class AdminController {
                            ZatrudnienieRepository zatrudnienieRepository,
                            KonfiguracjaMiejscRepository konfiguracjaMiejscRepository,
                            StanowiskoRepository stanowiskoRepository,
+                           KrajRepository krajRepository,
                            AirlineLogicService airlineLogicService,
                            CrewValidationService crewValidationService,
                            TransactionTemplate transactionTemplate) {
@@ -81,6 +83,7 @@ public class AdminController {
         this.zatrudnienieRepository = zatrudnienieRepository;
         this.konfiguracjaMiejscRepository = konfiguracjaMiejscRepository;
         this.stanowiskoRepository = stanowiskoRepository;
+        this.krajRepository = krajRepository;
         this.airlineLogicService = airlineLogicService;
         this.crewValidationService = crewValidationService;
         this.transactionTemplate = transactionTemplate;
@@ -272,6 +275,7 @@ public class AdminController {
         model.addAttribute("loty", przefiltrowaneLoty);
         model.addAttribute("trasy", trasaRepository.findAll());
         model.addAttribute("lotniska", lotniskoRepository.findAll());
+        model.addAttribute("kraje", krajRepository.findAll());
         model.addAttribute("samoloty", samolotRepository.findAll());
         model.addAttribute("pracownicy", wszyscyPracownicy);
         model.addAttribute("piloci", piloci);
@@ -315,6 +319,7 @@ public class AdminController {
                                 @RequestParam String miasto,
                                 @RequestParam String strefaCzasowa,
                                 @RequestParam(defaultValue = "N") String czyBaza,
+                                @RequestParam(defaultValue = "1") Integer krajId,
                                 RedirectAttributes ra) {
         try {
             Lotnisko l = new Lotnisko();
@@ -324,7 +329,7 @@ public class AdminController {
             l.setMiasto(miasto.trim());
             l.setStrefaCzasowa(strefaCzasowa.trim());
             l.setCzyBaza(czyBaza);
-            l.setIdKraju(1); // Domyślnie Polska / UE z tabeli Kraje
+            l.setIdKraju(airlineLogicService.rozwiazKrajId(krajId, 1));
             lotniskoRepository.save(l);
             ra.addFlashAttribute("success", "Dodano nowe lotnisko: " + l.getMiasto() + " (" + l.getKodIata() + ").");
         } catch (Exception e) {
@@ -686,25 +691,44 @@ public class AdminController {
             }
         }
 
-        lot.setSamolot(samolot);
-        lot.setStatusLotu(statusUpper);
-        lot.setBramka(bramka != null && !bramka.isBlank() ? bramka.toUpperCase().trim() : null);
-        if (zalogaIds != null) {
-            List<Pracownik> nowaZaloga = pracownikRepository.findAllById(zalogaIds);
-            if (aktywnyLot) {
-                List<String> konflikty = airlineLogicService.sprawdzKonfliktyZalogi(
-                        nowaZaloga, lot.getPlanowanyOdlot(), lot.getPlanowanyPrzylot(),
-                        lot.getTrasa(), id, lotRepository.findAllWithZaloga());
-                if (!konflikty.isEmpty()) {
-                    ra.addFlashAttribute("error", "KONFLIKT ZAŁOGI: " + String.join("; ", konflikty));
-                    return "redirect:/admin/loty";
-                }
+        String poprzedniStatus = lot.getStatusLotu();
+        List<Pracownik> nowaZaloga = zalogaIds != null ? pracownikRepository.findAllById(zalogaIds) : null;
+        List<Pracownik> efektywnaZaloga = nowaZaloga != null ? nowaZaloga : lot.getZaloga();
+
+        if ("T".equals(statusUpper)) {
+            String bladR5 = airlineLogicService.walidujZalogeDoStartu(efektywnaZaloga);
+            if (bladR5 != null) {
+                ra.addFlashAttribute("error", bladR5);
+                return "redirect:/admin/loty";
             }
+        }
+
+        if (aktywnyLot && nowaZaloga != null) {
+            List<String> konflikty = airlineLogicService.sprawdzKonfliktyZalogi(
+                    nowaZaloga, lot.getPlanowanyOdlot(), lot.getPlanowanyPrzylot(),
+                    lot.getTrasa(), id, lotRepository.findAllWithZaloga());
+            if (!konflikty.isEmpty()) {
+                ra.addFlashAttribute("error", "KONFLIKT ZAŁOGI: " + String.join("; ", konflikty));
+                return "redirect:/admin/loty";
+            }
+        }
+
+        lot.setSamolot(samolot);
+        lot.setBramka(bramka != null && !bramka.isBlank() ? bramka.toUpperCase().trim() : null);
+        if (nowaZaloga != null) {
             lot.setZaloga(nowaZaloga);
+        }
+        double dodanyNalot = airlineLogicService.zastosujZmianeStatusuLotu(lot, poprzedniStatus, statusUpper);
+        if (dodanyNalot > 0) {
+            samolotRepository.save(lot.getSamolot());
         }
         lotRepository.save(lot);
 
-        ra.addFlashAttribute("success", "Zaktualizowano parametry lotu " + lot.getNumerLotu() + ".");
+        String msg = "Zaktualizowano parametry lotu " + lot.getNumerLotu() + ".";
+        if (dodanyNalot > 0) {
+            msg += " Dodano +" + dodanyNalot + " h nalotu dla samolotu " + lot.getSamolot().getNumerRejestracyjny() + ".";
+        }
+        ra.addFlashAttribute("success", msg);
         return "redirect:/admin/loty";
     }
 
@@ -905,6 +929,7 @@ public class AdminController {
     public String zaloga(Model model) {
         model.addAttribute("pracownicy", pracownikRepository.findAll());
         model.addAttribute("stanowiska", stanowiskoRepository.findAll());
+        model.addAttribute("kraje", krajRepository.findAll());
         return "admin/zaloga";
     }
 
@@ -918,6 +943,8 @@ public class AdminController {
                                   @RequestParam String miasto,
                                   @RequestParam String ulica,
                                   @RequestParam String numerDomu,
+                                  @RequestParam(required = false) String kodPocztowy,
+                                  @RequestParam(defaultValue = "1") Integer krajId,
                                   RedirectAttributes ra) {
         Optional<Stanowisko> stanowiskoOpt = stanowiskoRepository.findById(stanowiskoId);
         if (stanowiskoOpt.isEmpty()) {
@@ -951,8 +978,8 @@ public class AdminController {
             adres.setMiasto(miasto.trim());
             adres.setUlica(ulica.trim());
             adres.setNumerDomu(numerDomu.trim());
-            adres.setIdPoczty(1);
-            adres.setIdKraju(1);
+            adres.setIdPoczty(airlineLogicService.rozwiazLubUtworzPoczte(kodPocztowy, miasto, 1));
+            adres.setIdKraju(airlineLogicService.rozwiazKrajId(krajId, 1));
 
             Pracownik p = new Pracownik();
             p.setImie(imie.trim());

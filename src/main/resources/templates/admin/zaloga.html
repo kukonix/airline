@@ -61,9 +61,19 @@
                             <label class="form-label small">Nr domu *</label>
                             <input type="text" name="numerDomu" class="form-control form-control-sm" maxlength="10" required>
                         </div>
-                        <div class="col-12">
+                        <div class="col-6">
                             <label class="form-label small">Miasto *</label>
                             <input type="text" name="miasto" class="form-control form-control-sm" minlength="2" maxlength="50" required>
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label small">Kod pocztowy</label>
+                            <input type="text" name="kodPocztowy" class="form-control form-control-sm" maxlength="10" placeholder="00-001">
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label small">Kraj *</label>
+                            <select name="krajId" class="form-select form-select-sm" required>
+                                <option th:each="k : ${kraje}" th:value="${k.id}" th:text="${k.nazwa + ' (' + k.kodIso + ')'}"></option>
+                            </select>
                         </div>
                         <div class="col-12 mt-3">
                             <button type="submit" class="btn btn-primary btn-sm w-100">Dodaj członka załogi</button>

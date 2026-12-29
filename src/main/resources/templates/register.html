@@ -72,6 +72,16 @@
                                 <label class="form-label">Miasto *</label>
                                 <input type="text" name="miasto" class="form-control" required maxlength="50">
                             </div>
+                            <div class="col-md-4">
+                                <label class="form-label">Kod pocztowy</label>
+                                <input type="text" name="kodPocztowy" class="form-control" placeholder="00-001" maxlength="10">
+                            </div>
+                            <div class="col-md-8">
+                                <label class="form-label">Kraj *</label>
+                                <select name="krajId" class="form-select" required>
+                                    <option th:each="k : ${kraje}" th:value="${k.id}" th:text="${k.nazwa + ' (' + k.kodIso + ')'}"></option>
+                                </select>
+                            </div>
                         </div>
 
                         <div class="d-grid gap-2">

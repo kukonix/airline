@@ -83,6 +83,8 @@
                     <td>
                         <div class="fw-semibold" th:text="${lot.trasa.kodTrasy + ' (' + lot.trasa.lotniskoOdlotu.miasto + ' → ' + lot.trasa.lotniskoPrzylotu.miasto + ')'}">WAW-LHR</div>
                         <small class="text-muted" th:text="${#temporals.format(lot.planowanyOdlot, 'yyyy-MM-dd HH:mm') + ' → ' + #temporals.format(lot.planowanyPrzylot, 'HH:mm')}"></small>
+                        <small th:if="${lot.rzeczywistyOdlot != null}" class="d-block text-success"
+                               th:text="'Rzecz.: ' + ${#temporals.format(lot.rzeczywistyOdlot, 'HH:mm')} + (${lot.rzeczywistyPrzylot != null} ? ' → ' + ${#temporals.format(lot.rzeczywistyPrzylot, 'HH:mm')} : '')"></small>
                     </td>
                     <td>
                         <div class="fw-semibold" th:text="${lot.samolot.numerRejestracyjny}">SP-LVA</div>
@@ -172,6 +174,19 @@
                             <label class="form-label small">Numer mieszkania</label>
                             <input type="text" name="numerMieszkania" class="form-control form-control-sm"
                                    th:value="${pracownik.adres != null ? pracownik.adres.numerMieszkania : ''}" maxlength="10">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small">Kod pocztowy</label>
+                            <input type="text" name="kodPocztowy" class="form-control form-control-sm"
+                                   th:value="${pracownik.adres != null && pracownik.adres.poczta != null ? pracownik.adres.poczta.kodPocztowy : ''}" maxlength="10" placeholder="00-001">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small">Kraj</label>
+                            <select name="krajId" class="form-select form-select-sm">
+                                <option th:each="k : ${kraje}" th:value="${k.id}"
+                                        th:selected="${pracownik.adres != null && pracownik.adres.idKraju == k.id}"
+                                        th:text="${k.nazwa + ' (' + k.kodIso + ')'}"></option>
+                            </select>
                         </div>
                         <div class="col-12 mt-3">
                             <button type="submit" class="btn btn-info text-dark fw-semibold btn-sm">Zapisz adres</button>
